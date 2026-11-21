@@ -36,6 +36,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard/pkg/builtintools"
+	"github.com/aerth/orchard/pkg/compactor"
 	"github.com/aerth/orchard/pkg/toolboxes"
 	"github.com/aerth/orchard/pkg/visions"
 	"gorm.io/gorm"
@@ -870,6 +871,9 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		}
 		e.PromptSuffix = role
 	}
+
+	// Integrate Compactor V1
+	e.PreTextHookEditV2 = compactor.V1
 
 	// orchard ai - multiple rounds, tool calls
 	out, err := orchard.Create(ctx, e)
