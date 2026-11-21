@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/orchard-tui/pkg/roles"
+	"github.com/aerth/orchard/pkg/compactor"
 )
 
 func (m *model) addNewM(msg mllm.ChatMessage) {
@@ -91,6 +92,16 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			}
 			return Approval{UUID: id, Approved: args[0] == "args", From: "slash"}
 		}
+	case "skill":
+		// TODO
+	case "compact":
+		convo, err := compactor.V1(context.TODO(), m.convo)
+		if err != nil {
+			return m.WithError(err), nil
+		}
+		m.convo = convo
+		m.renderConvo(true)
+		return m.WithTextMessage("Compacted"), nil
 	case "role": // used in [startGen]
 		if len(args) == 1 {
 			return m.WithTextMessage("Current role: " + global.role), nil
