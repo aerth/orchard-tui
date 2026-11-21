@@ -79,10 +79,10 @@ var (
 
 func randomPrompt() string {
 	a := []string{
-		"read and explain ./Makefile",
-		"summarize README.md",
+		"What directory are we in?",
 		"Hi",
-		"what tools are available? give names and descriptions",
+		"Hello",
+		"What tools are available? Give names and descriptions, no markdown no filler",
 	}
 	return a[rand.Intn(len(a))]
 }
@@ -114,16 +114,11 @@ func toolboxesLoad(dirsfull string) (mllm.Tools, error) {
 var sloglvl = new(slog.LevelVar)
 
 // see [global]
-func Flags(dbfile, wd *string, smoketest *bool) {
+func Flags(dbfile *string, smoketest *bool) {
 	flag.StringVar(&global.envFile, "e", global.envFile, "use a different env file (or 'none') instead of ~/.config/orchard/env")
-	mllm.Flags()
-	orchard.Flags(sloglvl)
 
 	if dbfile != nil {
 		flag.StringVar(dbfile, "db", *dbfile, "path to sqlite db file (optional, for persistence. in-memory usage: \"file::memory:?cache=shared\")")
-	}
-	if wd != nil {
-		flag.StringVar(wd, "change-dir", *wd, "change directory before anything")
 	}
 	//flag.BoolVar(&addbash, "bash", addbash, "add the default bash tool even when using toolbox tools")
 	flag.Func("guardian-allow", "additional text to help bash guardian identify allowed commands, may be used multiple times", func(s string) error {
@@ -171,13 +166,14 @@ func isLocal(s string) bool {
 
 func main() {
 	mllm.DefaultWriter = io.Discard
-	wd, _ := os.Getwd()
 	mllm.DefaultOptions.Debug = 0
 	sloglvl.Set(slog.LevelDebug)
 	var dbfile string
 	var smoketest bool
-	Flags(&dbfile, &wd, &smoketest)
-	flag.Parse()
+	mllm.Flags()
+	orchard.Flags(sloglvl)
+	Flags(&dbfile, &smoketest)
+	flag.Parse() // orchard flags might change dir
 	// load missing env
 	if global.envFile == "" {
 		envfile := os.ExpandEnv("${XDG_CONFIG_HOME}/orchard/env")
@@ -199,10 +195,9 @@ func main() {
 		}
 		global.envFile = "" // :)
 	}
-	if cwd, _ := os.Getwd(); wd != "" && cwd != wd {
-		if err := os.Chdir(wd); err != nil {
-			log.Fatalf("chdir: %+v", err)
-		}
+	wd, err := os.Getwd()
+	if err != nil {
+		log.Fatalf("getwd: %+v", err)
 	}
 	if mllm.DefaultThread == uuid.Nil() {
 		mllm.DefaultThread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
@@ -278,13 +273,12 @@ func main2(tools mllm.Tools, smoketest bool) error {
 		fmt.Println("Persistence is disabled (use -db flag for sqlite)")
 	}
 	fmt.Println()
-	if err := startupcheck(ocfg, os.Stdout); err != nil {
-		fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
-		closedb()
-		return ErrConfig
-	}
-	fmt.Println()
 	toolnames := getnames(tools)
+	fmt.Println("model:          ", ocfg.Model)
+	fmt.Println("think:          ", ocfg.Think)
+	fmt.Println("tool keep:", compactor.CompactToolOutputLen)
+	fmt.Println("max_send:", orchard.GetDefaults().LimitHistory)
+	fmt.Println("compaction:", compactor.CompactConvoAt)
 	fmt.Println("tools available:", toolnames)
 	if x := approvals.needsApprovals; len(x) != 0 {
 		fmt.Println("tools requiring confirmation:", x)
@@ -295,6 +289,12 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	}
 	if len(tools) == 0 {
 		println("no tools found")
+		return ErrConfig
+	}
+	fmt.Println()
+	if err := startupcheck(ocfg, os.Stdout); err != nil {
+		fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
+		closedb()
 		return ErrConfig
 	}
 	if !smoketest && !mllm.Quiet {
@@ -349,6 +349,7 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	if smoketest {
 		return nil
 	}
+	fmt.Println("To proceed, press ENTER to open the chat interface.")
 	_, _ = os.Stdin.Read([]byte{0})
 	signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if _, err := p.Run(); err != nil {
@@ -872,8 +873,8 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		e.PromptSuffix = role
 	}
 
-	// Integrate Compactor V1
-	e.PreTextHookEditV2 = compactor.V1
+	// Integrate Compactor V1 (full convo)
+	e.PreTextHookEditP1 = compactor.V1
 
 	// orchard ai - multiple rounds, tool calls
 	out, err := orchard.Create(ctx, e)
