@@ -1,6 +1,6 @@
 //go:build cgo
 
-package main
+package persistence
 
 import (
 	"log"
@@ -12,32 +12,31 @@ import (
 	"gorm.io/gorm"
 )
 
-func opendb(dbfile string) {
+func Opendb(dbfile string) *gorm.DB {
 	if dbfile == "" {
-		return
+		return nil
 	}
 	db, err := gorm.Open(sqlite.Open(dbfile), &gorm.Config{})
 	if err != nil {
 		slog.Error("opening db failed, will proceed with no persistence", "err", err)
 		time.Sleep(time.Second * 2)
-		return
+		return nil
 	}
 	slog.Info("opened db...", "thread", mllm.DefaultThread.String())
-	global.gdb = db
-	global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
 
 	if err := db.AutoMigrate(&mllm.ChatMessage{}); err != nil {
 		slog.Error("db migrations failed", "err", err)
-		closedb()
+		Closedb(db)
 		log.Fatalln("update to latest version and try again")
 	}
+	return db
 }
 
-func closedb() {
-	if global.gdb == nil {
+func Closedb(db *gorm.DB) {
+	if db == nil {
 		return
 	}
-	sqldb, _ := global.gdb.DB()
+	sqldb, _ := db.DB()
 	if sqldb != nil {
 		if err := sqldb.Close(); err != nil {
 			slog.Error("closing db", "err", err)

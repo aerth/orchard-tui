@@ -33,6 +33,7 @@ import (
 	"github.com/aerth/mostly/ncode"
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
+	"github.com/aerth/orchard-tui/pkg/persistence"
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard/pkg/builtintools"
@@ -230,7 +231,9 @@ func main() {
 	}
 	tools = slices.DeleteFunc(tools, IsNotAllowedTool)
 	if dbfile != "" {
-		opendb(dbfile)
+		db := persistence.Opendb(dbfile)
+		global.gdb = db
+		global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
 	}
 	if err := main2(tools, smoketest); err != nil {
 		if !errors.Is(err, ErrConfig) {
@@ -294,7 +297,7 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	fmt.Println()
 	if err := startupcheck(ocfg, os.Stdout); err != nil {
 		fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
-		closedb()
+		persistence.Closedb(global.gdb)
 		return ErrConfig
 	}
 	if !smoketest && !mllm.Quiet {
@@ -309,7 +312,7 @@ func main2(tools mllm.Tools, smoketest bool) error {
 				AddSource: true,
 				Level:     sloglvl,
 			})))
-			closedb()
+			persistence.Closedb(global.gdb)
 			if err := logfile.Close(); err != nil {
 				println("closing log file", "err", err.Error(), "name", logfilename)
 			} else {
@@ -322,7 +325,7 @@ func main2(tools mllm.Tools, smoketest bool) error {
 		})))
 		slog.Info("Hello Orchard")
 	} else {
-		defer closedb()
+		defer persistence.Closedb(global.gdb)
 	}
 	p := tea.NewProgram(initialModel(ocfg), programOptions...)
 	if p == nil {
