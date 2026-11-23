@@ -1,0 +1,4 @@
+# orchard project config
+# if found in current directory, provides useful customization options
+toolhooks:
+  apply_patch_id: make lint
