@@ -15,8 +15,10 @@ import (
 	"math/rand"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"syscall"
@@ -34,8 +36,10 @@ import (
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/persistence"
+	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
+	"github.com/aerth/orchard-tui/pkg/welcomepage"
 	"github.com/aerth/orchard/pkg/builtintools"
 	"github.com/aerth/orchard/pkg/compactor"
 	"github.com/aerth/orchard/pkg/toolboxes"
@@ -46,11 +50,53 @@ import (
 type (
 	NewAppendMessage mllm.ChatMessage
 	Frag             struct {
-		ID   uuid.UUID
-		M    mllm.ChatMessage
-		Done bool
+		ID    uuid.UUID
+		M     mllm.ChatMessage
+		Done  bool
+		Usage *mllm.Usage
 	}
 )
+
+//go:embed logo.txt
+var logo string
+
+//go:embed flags.txt
+var flagstxt string
+
+//go:embed docs/helpflags.md
+var helpflags string
+
+//go:embed docs/helpslash.md
+var helpslash string
+
+var welcomemessage = logo + "\n\n\nWelcome to Orchard AI (Beta)\n" +
+	`
+Copyright (c) 2026 aerth
+
+All Rights Reserved.
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.` +
+	"\n--------\nFlags:\n" + flagstxt +
+	"\n--------\nWARNING!! This program is dangerous!" +
+	"\n--------\nSource Code: https://github.com/aerth/orchard" +
+	""
+
+var warningmessage = "\n\n" + helpmode + "\n\n"
+
+func init() {
+	welcomepage.SetWelcomeMessage(welcomemessage + "\n" + warningmessage)
+}
+
+var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, shift+enter: newline, shift+tab: toggle render, enter: send"
 
 var programOptions = []tea.ProgramOption{
 	tea.WithoutSignalHandler(),
@@ -66,7 +112,7 @@ var global = struct {
 	Refresh   time.Duration
 	envFile   string // cmdline flag, may be 'none'
 	role      string // to read ./roles/match*.md
-	orchard.Config
+	Config    orchard.Config
 }{
 	cancelGen: func(error) {},
 	Refresh:   time.Second / 3,
@@ -99,22 +145,25 @@ func toolboxesLoad(dirsfull string) (mllm.Tools, error) {
 
 	for dir := range dirs {
 		dir = strings.TrimSpace(dir)
+		dir = tilde(dir)
 		if len(dir) == 0 {
 			continue
 		}
-		dir = tilde(dir)
 		box, err := toolboxes.NewToolboxFS(dir)
 		if err != nil {
 			return tools, stackerr.Errorf("error loading toolbox %q: %w", dir, err)
 		}
-		tools = append(tools, box.AllTools()...)
+		boxtools := box.AllTools()
+		boxname := filepath.Base(dir)
+		slog.Debug("loaded toolx", "n", len(boxtools), "box", boxname, "tools", boxtools.Names())
+		tools = append(tools, boxtools...) // TODO: categorize? (web.search_web, basic.read_file_v2)
 	}
 	return slices.DeleteFunc(tools, IsNotAllowedTool), nil
 }
 
 var sloglvl = new(slog.LevelVar)
 
-// see [global]
+// Flags for TUI/Session see [global]
 func Flags(dbfile *string, smoketest *bool) {
 	flag.StringVar(&global.envFile, "e", global.envFile, "use a different env file (or 'none') instead of ~/.config/orchard/env")
 
@@ -126,6 +175,9 @@ func Flags(dbfile *string, smoketest *bool) {
 		builtintools.AddGuardPrompt(s)
 		return nil
 	})
+	mllm.DefaultFrom = "Orchard"
+	flag.StringVar(&mllm.DefaultFrom, "bot-name", mllm.DefaultFrom, "bot name used in some places")
+	flag.StringVar(&global.Config.UserName, "user-name", global.Config.UserName, "user name used in some places")
 	flag.BoolFunc("no-bash", "remove bash tool, only use toolboxes", func(s string) error {
 		orchard.AllTools = nil
 		return nil
@@ -165,16 +217,36 @@ func isLocal(s string) bool {
 	return false
 }
 
+//go:embed embed/project_info.bash
+var projectget string
+
+func runBashInfo() (string, error) {
+	// const projectget = `echo "Current Project Info"; date; set -x; tree -L2; find ./pytools ./pkg ./cmd -name '*.py' -or -name '*.go' ; bat --style=+header --style=+header-filename --decorations=always --paging=never --wrap=never --terminal-width=60  README.md; git log -n 3; scc`
+	out, err := exec.Command("bash", "-c", projectget).Output()
+	if err != nil {
+		slog.Error("system prompt issue", "err", err)
+		return "", nil
+	}
+	return string(out), err
+}
+
 func main() {
 	mllm.DefaultWriter = io.Discard
 	mllm.DefaultOptions.Debug = 0
 	sloglvl.Set(slog.LevelDebug)
 	var dbfile string
 	var smoketest bool
+	log.SetFlags(0)
 	mllm.Flags()
+	compactor.Flags()
 	orchard.Flags(sloglvl)
 	Flags(&dbfile, &smoketest)
 	flag.Parse() // orchard flags might change dir
+	loadEnv()
+	start(dbfile, smoketest)
+}
+
+func loadEnv() {
 	// load missing env
 	if global.envFile == "" {
 		envfile := os.ExpandEnv("${XDG_CONFIG_HOME}/orchard/env")
@@ -196,45 +268,48 @@ func main() {
 		}
 		global.envFile = "" // :)
 	}
+}
+
+func loadTools() mllm.Tools {
+	var tools mllm.Tools
+	dirs := os.Getenv("ORCHARD_TOOLS")
+	var err error
+	if tools, err = toolboxesLoad(dirs); err != nil {
+		slog.Error("load toolboxes", "err", err)
+		return nil
+	}
+	tools = slices.DeleteFunc(tools, IsNotAllowedTool)
+	return tools
+}
+
+func start(dbfile string, smoketest bool) {
 	wd, err := os.Getwd()
 	if err != nil {
 		log.Fatalf("getwd: %+v", err)
+	}
+	// test env quick first
+	client := mllm.Default()
+	if err := client.ValidateConfig(nil); err != nil {
+		log.Fatalf("%+v", stackerr.Errorf("%w", err))
 	}
 	if mllm.DefaultThread == uuid.Nil() {
 		mllm.DefaultThread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
 	}
 	if s := os.Getenv("ORCHARD_DB"); s != "" && dbfile == "" {
 		dbfile = tilde(s)
-		if _, err := os.Stat(dbfile); errors.Is(err, os.ErrNotExist) {
-			_ = os.MkdirAll(filepath.Dir(dbfile), 0o750)
+		// make parent directory for sqlite file
+		err := os.MkdirAll(filepath.Dir(dbfile), 0o750)
+		if err != nil {
+			log.Fatalf("could not make directory for sqlite db: %+v", err)
 		}
 		slog.Info("using ORCHARD_DB", "path", dbfile, "from", s)
 	}
-	var tools mllm.Tools
-	{
-
-		dirs := os.Getenv("ORCHARD_TOOLS")
-		var err error
-		if tools, err = toolboxesLoad(dirs); err != nil {
-			slog.Error("load toolboxes", "err", err)
-			return
-		}
-
-		if dirs == "" && (len(approvals.allowedToolNames) == 0 || (!slices.Contains(approvals.allowedToolNames, "run_bash"))) {
-			println("no toolboxes configured, shell confirmation will be required for this session. to change this, add explicit flag: --tool run_bash to proceed without confirmations.")
-			time.Sleep(time.Second)
-			// no script tools. assume first-time user and enable confirmation for run_bash
-			// test with -e none
-			approvals.needsApprovals = append(approvals.needsApprovals, "run_bash")
-		}
-
-	}
-	tools = slices.DeleteFunc(tools, IsNotAllowedTool)
 	if dbfile != "" {
-		db := persistence.Opendb(dbfile)
+		db := persistence.Opendb(dbfile) // open sqlite file
 		global.gdb = db
 		global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
 	}
+	tools := loadTools() // scan toolbox dir
 	if err := main2(tools, smoketest); err != nil {
 		if !errors.Is(err, ErrConfig) {
 			slog.Error("fatal", "err", err)
@@ -259,29 +334,85 @@ var (
 )
 
 func main2(tools mllm.Tools, smoketest bool) error {
-	ocfg := orchard.Config{
-		E:            mllm.Default(),
-		Think:        false,
-		ThreadReader: nil,
-		DB:           global.gdbx,
-		Toolbox:      tools,
-		PromptSuffix: "We are in a TUI that renders markdown nicely for the user.",
+	ocfg := global.Config
+	ocfg.E = mllm.Default()
+	ocfg.DB = global.gdbx
+	ocfg.Toolbox = tools
+	ocfg.PromptSuffix = "We are in a TUI that renders markdown nicely for the user."
+	ocfg.SystemPromptFunc = func(sc orchard.StateConfig) (string, error) {
+		s, err := ocfg.DefaultSystemPrompt(sc)
+		if err != nil {
+			return s, err
+		}
+		if len(sc.SkillNames) != 0 {
+			return s, err
+		}
+		if sc.Role != "" {
+			return s, err
+		}
+		if _, err = os.Stat(".git"); err != nil {
+			return s, nil
+		}
+		s2, err := runBashInfo()
+		if err != nil {
+			slog.Error("runBashInfo for system prompt", "err", err)
+			return s, nil
+		}
+		return s + "\n" + s2, nil
 	}
 	mllm.DefaultKeepAlive = -1
-	if !isLocal(ocfg.Host.Host) {
+	if !isLocal(ocfg.E.Host.Host) {
 		mllm.DefaultKeepAlive = 0
 	}
-	fmt.Println(welcomemodel{}.View().Content)
+	// rendered
+	fmt.Println(welcomepage.Welcomemodel{}.View().Content)
 	if global.gdbx == nil {
 		fmt.Println("Persistence is disabled (use -db flag for sqlite)")
 	}
 	fmt.Println()
 	toolnames := getnames(tools)
-	fmt.Println("model:          ", ocfg.Model)
+	var convo mllm.ChatMessages
+	if ocfg.DB != nil {
+		got, err := ocfg.GormThreadReader(context.TODO(), ocfg.E.ThreadID)
+		if err != nil {
+			slog.Warn("thread reader", "err", err)
+		}
+		got = slices.DeleteFunc(got, func(v mllm.ChatMessage) bool {
+			return v.IsBlank() && v.Aux == nil
+		})
+		if len(got) != 0 {
+			convo = got
+		}
+		username := global.Config.UserName
+		botname := global.Config.E.From
+		for i := range convo {
+			needsUpdate := false
+			if convo[i].MessageID == uuid.Nil() {
+				convo[i].MessageID = uuid.New()
+				needsUpdate = true
+			}
+			if convo[i].From == "" && convo[i].Role != "system" {
+				if convo[i].Role == "user" {
+					convo[i].From = username
+				} else {
+					convo[i].From = botname
+				}
+				needsUpdate = true
+			}
+			if needsUpdate {
+				ctx := context.TODO()
+				if _, err := ocfg.DB.Where("created_at = ?", convo[i].CreatedAt).Updates(ctx, convo[i]); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	fmt.Println("model:          ", ocfg.E.Model)
 	fmt.Println("think:          ", ocfg.Think)
 	fmt.Println("tool keep:", compactor.CompactToolOutputLen)
+	fmt.Println("current convo size:", len(convo))
 	fmt.Println("max_send:", orchard.GetDefaults().LimitHistory)
-	fmt.Println("compaction:", compactor.CompactConvoAt)
+	fmt.Println("compress_freq:", compactor.CompactConvoAtLength)
 	fmt.Println("tools available:", toolnames)
 	if x := approvals.needsApprovals; len(x) != 0 {
 		fmt.Println("tools requiring confirmation:", x)
@@ -295,6 +426,21 @@ func main2(tools mllm.Tools, smoketest bool) error {
 		return ErrConfig
 	}
 	fmt.Println()
+	if len(approvals.allowedToolNames) == 0 || (!slices.Contains(approvals.allowedToolNames, "run_bash")) {
+		if os.Getenv("ORCHARD_TOOLS") == "" {
+			println("\nTo install tools, clone https://github.com/aerth/orchard-tools\nThen, use ORCHARD_TOOLS=/path/to/otools")
+			println("Because no ORCHARD_TOOLS directory is configured, shell confirmation will be required for this session.")
+			println("To change this, add explicit flag: ( --tool run_bash ) to proceed without confirmations.")
+			for i := range 5 {
+				time.Sleep(time.Second * 2)
+				fmt.Printf("Starting a \"Hello World\" greeting in %d..\n", 10-(i*2))
+			}
+			// no script tools. assume first-time user and enable confirmation for run_bash
+			// test with -e none
+			approvals.needsApprovals = append(approvals.needsApprovals, "run_bash")
+		}
+		fmt.Println()
+	}
 	if err := startupcheck(ocfg, os.Stdout); err != nil {
 		fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
 		persistence.Closedb(global.gdb)
@@ -327,7 +473,7 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	} else {
 		defer persistence.Closedb(global.gdb)
 	}
-	p := tea.NewProgram(initialModel(ocfg), programOptions...)
+	p := tea.NewProgram(initialModel(ocfg, convo), programOptions...)
 	if p == nil {
 		return fmt.Errorf("could not make tea program")
 	}
@@ -365,19 +511,19 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 	ctx := context.TODO()
 	//client := orchard.Config{E: mllm.Default()}
 	client.Toolbox = nil
-	client.StreamWriter.Writer = nil
-	client.Writer = w
-	s, err := client.SystemPrompt()
+	client.E.StreamWriter.Writer = nil
+	client.E.Writer = w
+	s, err := client.SystemPrompt(client.StateConfig)
 	if err != nil {
 		return stackerr.Errorf("%w", err)
 	}
 	if len(s) == 0 {
 		return stackerr.Errorf("no prompt template")
 	}
-	_, err = client.Generate(ctx, s,
+	_, err = client.E.Generate(ctx, s,
 		"Create a (very) short greeting for the user, as a robot from a different solar system. "+
 			"In it, the user should be told to press the ENTER key "+
-			"to begin using the Orchard AI Agent system. Markdown OK. No filler text, your output will be used directly.", false)
+			"to begin using the Orchard AI Agent system. Markdown OK. No filler text, your output will be used directly. No fencing or preamble.", false)
 	if err != nil {
 		return stackerr.Errorf("%w", err)
 	}
@@ -388,6 +534,7 @@ type model struct {
 	viewport viewport.Model
 	messages []string
 	convo    mllm.ChatMessages // convo is messages. but some are only msg.Aux and no msg.Content,msg.Role.
+	startAt  int               // for keeping but not using old historical messages
 	textarea textarea.Model
 	page     int
 
@@ -428,7 +575,7 @@ func (m model) View() tea.View {
 	return v
 }
 
-func initialModel(ocfg orchard.Config) tea.Model {
+func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	ta := textarea.New()
 	ta.Placeholder = "Send a message. Press Ctrl+Q to quit. Shift+Tab to toggle markdown."
 	ta.SetVirtualCursor(false)
@@ -461,8 +608,8 @@ func initialModel(ocfg orchard.Config) tea.Model {
 	} else {
 		slog.Info("welcome thread", "id", mllm.DefaultThread)
 	}
-	var convo mllm.ChatMessages
-	ocfg.PreRequest = func(request *mllm.ChatRequest) error {
+	//var convo mllm.ChatMessages
+	ocfg.E.PreRequest = func(request *mllm.ChatRequest) error {
 		if request == nil {
 			return nil
 		}
@@ -474,24 +621,14 @@ func initialModel(ocfg orchard.Config) tea.Model {
 	}
 
 	// add previous convo to view
-	if ocfg.DB != nil {
-		got, err := ocfg.GormThreadReader(context.TODO(), ocfg.ThreadID)
-		if err != nil {
-			slog.Warn("thread reader", "err", err)
-		}
-		got = slices.DeleteFunc(got, func(v mllm.ChatMessage) bool {
-			return v.IsBlank() && v.Aux == nil
-		})
-		if len(got) != 0 {
-			convo = got
-		}
+	if len(convo) != 0 {
 		topTime := convo.Top().CreatedAt
 		if top := convo.Top(); top.Role == "user" {
 			ta.InsertString(top.Content)
 			convo = convo[:len(convo)-1]
 		}
 		if len(convo) != 0 {
-			convo = append(convo, *mllm.Message{Role: "user", Content: fmt.Sprintf("The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second))}.ToThreadMessage("", ocfg.ThreadID))
+			convo = append(convo, *mllm.Message{Role: "user", Content: fmt.Sprintf("The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second))}.ToThreadMessage("", ocfg.E.ThreadID))
 		}
 	}
 	if ta.Length() == 0 && len(convo) == 0 {
@@ -501,11 +638,10 @@ func initialModel(ocfg orchard.Config) tea.Model {
 		textarea:     ta,
 		viewport:     vp,
 		err:          nil,
-		userName:     "Bob",
 		page:         1, // home page
 		threadID:     mllm.DefaultThread,
 		ocfg:         ocfg,
-		messages:     RenderConvoSlice(convo, FormatMessageRaw),
+		messages:     rendering.RenderConvoSlice(convo, rendering.FormatMessageRaw),
 		convo:        convo,
 		Stickybottom: true,
 	}
@@ -521,18 +657,24 @@ var pages = []string{
 
 func (m *model) renderConvo(full bool) {
 	full = full || len(m.messages) != len(m.convo)
+	if len(m.convo) != len(m.messages) {
+		slog.Warn("not equ", "c", len(m.convo), "m", len(m.messages))
+	}
 	if len(m.convo) == 0 {
 		m.messages = nil
 		return
 	}
-	rfn := defaultFormatterSwitch
+	rfn := rendering.DefaultFormatterSwitch
 	if full {
-		m.messages = RenderConvoSlice(m.convo, rfn)
+		// replace fully
+		m.messages = rendering.RenderConvoSlice(m.convo, rfn)
 	} else {
+		// len matches, replace latest only
 		l := len(m.messages) - 1
-		a := RenderConvoSlice(m.convo[l:], rfn)
+		a := rendering.RenderConvoSlice(m.convo[l:], rfn)
 		copy(m.messages[l:], a[:])
 	}
+	// post render
 	m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(strings.Join(m.messages, "\n")))
 }
 
@@ -551,6 +693,32 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") {
 			slog.Error(fmt.Sprintf("unknown packet %s %#v", typ, msg))
 		}
+	case CompressedConvo:
+		newconvo := msg.M
+
+		slog.Info("received a compressed convo", "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
+		if m.ocfg.DB != nil {
+			ctx := context.TODO()
+			n, err := m.ocfg.DB.Where("thread = ?", m.threadID).Delete(ctx)
+			if err != nil {
+				m = m.WithError(err)
+			}
+			slog.Info("deleted from db", "n", n, "thr", m.threadID)
+			m.WithTextMessage(string(debug.Stack()))
+			for i := range newconvo {
+				if err := m.ocfg.DB.Create(ctx, &newconvo[i]); err != nil {
+					m = m.WithError(err)
+				}
+			}
+		}
+		m.WithTextMessage("The conversation has been compressed.")
+		m.startAt = len(m.convo)
+		m.convo = append(m.convo, mllm.ChatMessages(newconvo)...)
+		r := rendering.RenderConvoSlice(mllm.ChatMessages(newconvo), rendering.DefaultFormatterSwitch)
+		m.messages = append(m.messages, r...)
+		m.WithTextMessage("Compressed.")
+		m.renderConvo(false)
+		return m, nil
 	case struct{}:
 		m.renderConvo(true)
 		if m.Stickybottom {
@@ -580,6 +748,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteEndMsg:
 		return m, nil
 	case NewAppendMessage: // toolouts, or blank assistant
+		slog.Info("got append message", "role", msg.Role, "aux", msg.Aux != nil)
 		m.convo = append(m.convo, mllm.ChatMessage(msg))
 		if msg.IsEmpty() && msg.Aux == nil {
 			slog.Info("added empty message to ui", "size_convo", len(m.convo), "size_rendered", len(m.messages), "role", msg.Role, "is_empty", msg.IsBlank())
@@ -592,7 +761,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case Frag: // incoming assistant stream, fast
 		if msg.M.IsBlank() {
-			slog.Error("got empty frag", "m", msg.M)
+			if msg.Usage != nil {
+				return m.printf("```json\n%s\n```\n", ncode.JSONString(msg.Usage)), nil
+			} else {
+				slog.Error("got empty frag", "m", msg)
+			}
 			return m, nil
 			//		} else if !msg.Done {
 			//			slog.Info("got frag ", "atID", msg.ID, "finished", msg.Done, "size", len(m.convo), "content", msg.M.Content, "toolcalls", len(msg.M.ToolCalls))
@@ -613,9 +786,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.viewport.SetWidth(msg.Width)
 		m.textarea.SetWidth(msg.Width)
 		m.viewport.SetHeight(msg.Height - m.textarea.Height())
-		if mdrend != nil {
-			mdrend = tuilite.NewRenderer(msg.Width - 4)
-		}
+		rendering.UpdateWidth(msg.Width)
 		m.renderConvo(true)
 		if m.Stickybottom {
 			m.viewport.GotoBottom()
@@ -647,11 +818,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.textarea, cmd = m.textarea.Update(msg)
 			return m, cmd
 		case "shift+tab":
-			if mdrend != nil {
-				mdrend = nil
-			} else {
-				mdrend = tuilite.NewRenderer(m.viewport.Width())
-			}
+			rendering.ToggleMdRend(m.viewport.Width())
 			m.syncpage()
 			return m, nil
 		case "down", "pgdown", "end":
@@ -706,9 +873,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			{
 				go startGen(context.TODO(), m.ocfg,
-					slices.DeleteFunc(slices.Clone(m.convo), RemoveEmpty),
+					slices.DeleteFunc(slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
 					&PendingStreamTUI{
-						From:   m.ocfg.From,
+						From:   m.ocfg.E.From,
 						Thread: m.threadID,
 					})
 			}
@@ -773,7 +940,7 @@ func (m *model) gotoPage2() {
 	md += fmt.Sprintf("\n(%d messages)\n", len(m.mostRecentRequest.Messages))
 	md += fmt.Sprintf("\n(%d tokens)\n", m.mostRecentResponse.Stats.TotalTokens)
 
-	r, err := mdrend.Render(md, tuilite.StyleB)
+	r, err := rendering.Render(md, tuilite.StyleB)
 	if err != nil {
 		slog.Error("rend", "err", err)
 	} else {
@@ -791,7 +958,7 @@ func (m *model) gotoPage3() {
 	md += fmt.Sprintf("\n(%d chars)\n", len(m.mostRecentResponse.Message.Content))
 	md += fmt.Sprintf("\n(%d tokens)\n", m.mostRecentResponse.Stats.TotalTokens)
 
-	r, err := mdrend.Render(md, tuilite.StyleB)
+	r, err := rendering.Render(md, tuilite.StyleB)
 	if err != nil {
 		slog.Error("rend", "err", err)
 	} else {
@@ -825,7 +992,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 	// add our [mllm.StreamHandler] to get streamed text to UI
 
 	var collector mllm.ChatResponse
-	e.Handlers = append(e.Handlers, pending.bghandle, func(cr mllm.ChatResponse) error {
+	e.E.Handlers = append(e.E.Handlers, pending.bghandle, func(cr mllm.ChatResponse) error {
 		if collector.Done {
 			collector = mllm.ChatResponse{}
 		}
@@ -846,11 +1013,12 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		}
 		if slices.Contains(approvals.needsApprovals, name) {
 			req := createRequest("Tool run: " + name)
-			go global.SendFunc("You must `/approve` or `/deny` the request:\n" + req.UUID.String())
+			go global.SendFunc(fmt.Sprintf("You must `/approve` or `/deny` the request to run %q tool:\n%s", name, req.UUID.String()))
 		waiting:
 			for !isResolved(req.UUID) {
 				select {
 				case <-ctx.Done():
+					// ctrl+c pressed. there is no timeout
 					return context.Cause(ctx)
 				case <-time.After(time.Second):
 					if isResolved(req.UUID) {
@@ -866,7 +1034,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		return nil
 	}
 	e.NonTextHook = pending.NonText
-	e.FinishHook = pending.Finish
+	//e.FinishHook = pending.Finish
 	if global.role != "" {
 		role, err := roles.ReadRole(global.role)
 		if err != nil {
@@ -876,19 +1044,36 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		e.PromptSuffix = role
 	}
 
-	// Integrate Compactor V1 (full convo)
-	e.PreTextHookEditP1 = compactor.V1
+	// compressor ui stream
+	e.PreTextHookEditP1 = func(ctx context.Context, convo mllm.ChatMessages) (mllm.ChatMessages, error) {
+		x := e.E      // use e
+		x.Tools = nil // no tools
+		x.Options.Debug = 2
+		ctx = mllm.WithClient(ctx, x)
+		xconvo, err := compactor.V1(ctx, convo)
+		// handle UI sync in AfterCompress
+		return xconvo, err
+	}
+	e.AfterCompress = func(convo mllm.ChatMessages) {
+		go global.SendFunc(CompressedConvo{M: convo}) // blocks
+	}
 
 	// orchard ai - multiple rounds, tool calls
-	out, err := orchard.Create(ctx, e)
+	ctx2 := ctx
+	ctx2 = mllm.WithClient(ctx2, e.E)
+	ctx2 = orchard.WithConfig(ctx2, e)
+	err := orchard.Create(ctx2, e)
 	if err != nil {
 		slog.Error("error streaming", "err", err)
 		go global.SendFunc(err)
 		return
 	}
-	_ = out
 	pending.reset()
-	slog.Info("got out", "n", len(out))
 }
 
-type warning string
+type (
+	warning         string
+	CompressedConvo struct {
+		M mllm.ChatMessages
+	}
+)
