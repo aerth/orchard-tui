@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"uuid"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard/pkg/compactor"
 )
@@ -24,10 +27,17 @@ func (m *model) addNewM(msg mllm.ChatMessage) {
 }
 
 func (m *model) addNewMessage(role string, content string) {
+	name := m.userName
+	if role != "user" {
+		name = m.ocfg.E.From
+	}
+	if role == "system" {
+		name = ""
+	}
 	msg := *mllm.Message{
 		Role:    role,
 		Content: content,
-	}.ToThreadMessage(m.userName, m.threadID)
+	}.ToThreadMessage(name, m.threadID)
 	if role == "" {
 		msg.Content = ""
 		msg.Aux = content
@@ -77,6 +87,29 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	case "attach":
 		m.addPendingImage(args[1])
 		return m, nil
+	case "update":
+		go func() {
+			binDir, _ := os.Executable()
+			if binDir != "" {
+				binDir = filepath.Dir(binDir)
+			}
+
+			cmd := exec.Command("go", "install", "-v", "github.com/aerth/orchard-tui@latest")
+			cmd.Env = os.Environ()
+			if os.Getenv("GOBIN") == "" && binDir != "" {
+				cmd.Env = append(cmd.Env, "GOBIN="+binDir)
+			}
+			go global.SendFunc(warning("Updating Orchard now in the background. Do not close the program yet. Usually takes a minute or two to download and compile."))
+			out, err := cmd.Output()
+			if err != nil {
+				go global.SendFunc(err)
+				return
+			}
+			global.SendFunc(warning("Completed upgrade, now have latest version of Orchard TUI installed, restart to use the new one.\n\nBuild log:\n" + string(out)))
+		}()
+		return m, nil
+	case "version":
+		return m.printf("%s %s", version, gitcommit), nil
 	case "approve", "deny":
 		if len(args) != 2 {
 			return m.WithError(fmt.Errorf("need ID to approve")), nil
@@ -92,14 +125,56 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			}
 			return Approval{UUID: id, Approved: args[0] == "args", From: "slash"}
 		}
+	case "think":
+		if len(args) != 2 {
+			return m.WithTextMessage(fmt.Sprintf("current think is: %v", m.ocfg.Think)), nil
+		}
+		m.ocfg.Think = args[1]
+		if m.ocfg.Think == "true" {
+			m.ocfg.Think = true
+		}
+		if m.ocfg.Think == "false" {
+			m.ocfg.Think = false
+		}
+		return m.WithTextMessage(fmt.Sprintf("current think is now: %v", m.ocfg.Think)), nil
+
+	case "debug":
+		n := m.ocfg.E.Options.Debug
+		m.ocfg.E.Options.Debug = (n + 1) % 3
+
+		return m.WithTextMessage(fmt.Sprintf("current debug is now %v", m.ocfg.E.Options.Debug)), nil
+	case "load":
+		if len(args) != 2 {
+			return m.printf("need filename argument"), nil
+		}
+		thing, err := os.ReadFile(args[1])
+		if err != nil {
+			return m.printf("load file failed: %+v", err), nil
+		}
+		m.ocfg.PromptSuffix += "\n" + string(thing)
+		return m.WithTextMessage(fmt.Sprintf("current prompt suffix:\n\n%s\n", m.ocfg.PromptSuffix)), nil
 	case "skill":
+		if len(args) == 2 {
+			post, isMinus := strings.CutPrefix(args[1], "-")
+			if isMinus {
+				args[1] = post
+				m.ocfg.StateConfig.SkillNames = slices.DeleteFunc(m.ocfg.StateConfig.SkillNames, func(v string) bool {
+					return v == args[1]
+				})
+			} else {
+				m.ocfg.StateConfig.SkillNames = append(m.ocfg.StateConfig.SkillNames, args[1])
+			}
+		}
+		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
 		// TODO
 	case "compact":
-		convo, err := compactor.V1(context.TODO(), m.convo)
+		convo, err := compactor.V1(context.TODO(), m.convo[m.startAt:])
 		if err != nil {
 			return m.WithError(err), nil
 		}
-		m.convo = convo
+		m.startAt = len(m.convo)
+		m.convo = append(m.convo, convo...)
+		m.messages = append(m.messages, rendering.RenderConvoSlice(convo, rendering.DefaultFormatterSwitch)...)
 		m.renderConvo(true)
 		return m.WithTextMessage("Compacted"), nil
 	case "role": // used in [startGen]
@@ -115,6 +190,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	case "clear":
 		m.convo = nil
 		m.messages = nil
+		m.startAt = 0
 		m.renderConvo(true)
 		return m, nil
 
