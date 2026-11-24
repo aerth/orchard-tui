@@ -491,6 +491,7 @@ func isCommandWord(val string) bool {
 		case "help", "exit":
 			return true
 		}
+		break // first word only
 	}
 	return false
 }
