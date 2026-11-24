@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"slices"
 	"sync"
+	"time"
 	"uuid"
 
 	"github.com/aerth/mostly/mllm"
@@ -78,4 +81,22 @@ func IsNotAllowedTool(t mllm.Tool) bool {
 		return false // no restrictions
 	}
 	return !slices.Contains(a, t.GetName())
+}
+
+func requireBashApprovalIfNewb() {
+	if len(approvals.allowedToolNames) == 0 || (!slices.Contains(approvals.allowedToolNames, "run_bash")) {
+		if os.Getenv("ORCHARD_TOOLS") == "" {
+			println("\nTo install tools, clone https://github.com/aerth/orchard-tools\nThen, use ORCHARD_TOOLS=/path/to/otools")
+			println("Because no ORCHARD_TOOLS directory is configured, shell confirmation will be required for this session.")
+			println("To change this, add explicit flag: ( --tool run_bash ) to proceed without confirmations.")
+			for i := range 5 {
+				time.Sleep(time.Second * 2)
+				fmt.Printf("Starting a \"Hello World\" greeting in %d..\n", 10-(i*2))
+			}
+			// no script tools. assume first-time user and enable confirmation for run_bash
+			// test with -e none
+			approvals.needsApprovals = append(approvals.needsApprovals, "run_bash")
+		}
+		fmt.Println()
+	}
 }
