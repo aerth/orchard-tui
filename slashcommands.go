@@ -13,8 +13,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
+	"github.com/aerth/orchard/pkg/bgjobs"
 	"github.com/aerth/orchard/pkg/compactor"
 )
 
@@ -147,6 +149,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		if m.ocfg.Think == "false" {
 			m.ocfg.Think = false
 		}
+		orchard.GetDefaults().Think = m.ocfg.Think // TODO: remove
 		return m.WithTextMessage(fmt.Sprintf("current think is now: %v", m.ocfg.Think)), nil
 
 	case "debug":
@@ -205,6 +208,8 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		m.renderConvo(true)
 		return m, nil
 
+	case "list_jobs":
+		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil
 	case "undo":
 		n := 1
 		if len(args) != 1 {
