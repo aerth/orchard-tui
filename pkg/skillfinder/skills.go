@@ -41,6 +41,23 @@ func (s SkillManager) SkillToolExec(ctx context.Context, args map[string]any) (a
 	return string(b), nil
 }
 
+func LoadSkill(skills ...[2]string) string {
+	var str strings.Builder
+	for _, v := range skills {
+		name := v[0]
+		path := v[1]
+		b, err := os.ReadFile(path)
+		if err != nil {
+			slog.Error("loading skill", "err", err, "name", name, "path", path)
+			continue
+		}
+		str.Write(b)
+		str.WriteByte('\n')
+	}
+	return str.String()
+}
+
+// FindSkills returns name=>full-path combos
 func FindSkills(hint ...string) [][2]string {
 	if len(hint) == 0 {
 		hint = []string{
