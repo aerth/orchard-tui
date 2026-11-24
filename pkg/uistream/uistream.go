@@ -1,14 +1,34 @@
-package main
+// Package uistream for streaming llm output to TUI
+package uistream
 
 import (
 	"log/slog"
 	"runtime/debug"
-	"sync"
 	"time"
 	"uuid"
 
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/mostly/stackerr"
+)
+
+var (
+	Refresh  = time.Second / 4
+	SendFunc = func(any) {
+		println("FATAL: uistream.SendFunc not configured")
+	}
+)
+
+var lastsent time.Time
+
+type (
+	NewAppendMessage mllm.ChatMessage // NewAppendMessage  (tool,toolout,empty assistant) to add to UI convo
+	// Frag fills in the empty assistant message that has matching ID
+	Frag struct {
+		ID    uuid.UUID
+		M     mllm.ChatMessage
+		Done  bool
+		Usage *mllm.Usage
+	}
 )
 
 // PendingStreamTUI collects the streaming llm response, periodically (quickly) sending to UI thread
@@ -23,7 +43,6 @@ type PendingStreamTUI struct {
 
 	From   string
 	Thread uuid.UUID
-	mu     sync.Mutex
 }
 
 // NewPending with PreText
@@ -37,12 +56,10 @@ func NewPending(from string, threadID uuid.UUID) *PendingStreamTUI {
 
 // NonText for tool runner outputs (Hook for [orchard.Config])
 func (p *PendingStreamTUI) NonText(x mllm.Message) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	newmsg := x.ToThreadMessage(p.From, p.Thread)
 	slog.Info("NonText", "m", newmsg)
 	p.post = append(p.post, *newmsg)
-	go global.SendFunc(NewAppendMessage(*newmsg)) // block
+	go SendFunc(NewAppendMessage(*newmsg)) // block
 	return nil
 }
 
@@ -56,30 +73,26 @@ func (p *PendingStreamTUI) Finish(fullConfo mllm.ChatMessages) {
 
 // PreText pre-generation, append empty (Hook for [orchard.Config])
 func (p *PendingStreamTUI) PreText() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	newone := mllm.Message{Role: "assistant", Content: ""}.ToThreadMessage(p.From, p.Thread) // new ID
 	l := len(p.post)
 	p.post = append(p.post, *newone)
 	p.cur = &p.post[l]
 	slog.Info("PreText UI hook", "post", len(p.post), "id", newone.MessageID.String())
-	go global.SendFunc(NewAppendMessage(*newone)) // block
+	go SendFunc(NewAppendMessage(*newone)) // block
 	return nil
 }
 
-func (p *PendingStreamTUI) reset() {
+func (p *PendingStreamTUI) Reset() {
 	//slog.Info("resetting", "p", p)
 	p.cr = mllm.ChatResponse{}
 	p.cur = nil
 	p.post = nil
 }
 
-// bghandler is a [mllm.StreamHandler] collecting text to the current p.cur, p.cr
+// StreamHandler is a [mllm.StreamHandler] collecting text to the current p.cur, p.cr
 //
 // this is in a single frame (very fast)
-func (p *PendingStreamTUI) bghandle(cr mllm.ChatResponse) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+func (p *PendingStreamTUI) StreamHandler(cr mllm.ChatResponse) error {
 	if p.cur == nil {
 		debug.PrintStack()
 		return stackerr.Errorf("PendingStreamTUI.cur is nil, did you forget PreText?")
@@ -90,18 +103,18 @@ func (p *PendingStreamTUI) bghandle(cr mllm.ChatResponse) error {
 	}
 	// Handler gathers the message
 	if err := p.cr.Handler(cr); err != nil {
-		go global.SendFunc(stackerr.Errorf("cr.Handler %w %#v", err, cr))
+		go SendFunc(stackerr.Errorf("cr.Handler %w %#v", err, cr))
 		return stackerr.Errorf("%w", err)
 	}
 	p.cur.Message = p.cr.Message // since p.cur is a different..
-	if cr.Done || time.Since(global.lastsent) > global.Refresh {
-		global.lastsent = time.Now()
+	if cr.Done || time.Since(lastsent) > Refresh {
+		lastsent = time.Now()
 		if p.cur.IsBlank() && cr.Usage == nil && len(cr.Message.PendingToolCalls) == 0 {
 			slog.Warn("sending blank", "x", cr, "p", p.cr)
 		}
 		// TODO: other
 		x := *p.cur
-		go global.SendFunc(Frag{M: x, Done: p.cr.Done, ID: p.cur.MessageID, Usage: cr.Usage})
+		go SendFunc(Frag{M: x, Done: p.cr.Done, ID: p.cur.MessageID, Usage: p.cr.Usage})
 	}
 	if cr.Done {
 		p.cr = mllm.ChatResponse{}
