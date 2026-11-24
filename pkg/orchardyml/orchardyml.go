@@ -1,3 +1,4 @@
+// Package orchardyml to parse orchard.yml in the project directory
 package orchardyml
 
 import (
