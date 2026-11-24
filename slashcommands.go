@@ -45,6 +45,17 @@ func (m *model) addNewMessage(role string, content string) {
 	m.addNewM(msg)
 }
 
+// addPendingImage for slash command /attach or /image
+func (m *model) addPendingImage(name string) {
+	_, err := os.Stat(name)
+	if err != nil {
+		m.WithError(err)
+		return
+	}
+	m.pendingAttachImages = append(m.pendingAttachImages, name)
+	m.WithTextMessage("Attached image for next message")
+}
+
 func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	cmd, isCmd := strings.CutPrefix(s, "/")
 	var isShell bool
@@ -84,7 +95,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	case "help":
 		m.addNewMessage("", "# Help\n"+helpflags+"\n\n"+helpslash)
 		return m, nil
-	case "attach":
+	case "attach", "image", "img":
 		m.addPendingImage(args[1])
 		return m, nil
 	case "update":
