@@ -2,6 +2,8 @@
 package rendering
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/mostly/ncode"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 )
 
@@ -33,10 +36,13 @@ func UpdateWidth(n int) {
 }
 
 // RenderConvoSlice returns a string slice the size of convo
-func RenderConvoSlice(convo mllm.ChatMessages, renderfunc FormatterFunc) []string {
+func RenderConvoSlice(convo mllm.ChatMessages, fn FormatterFunc) []string {
+	if fn == nil {
+		fn = FormatMessageRaw
+	}
 	s := make([]string, len(convo))
 	for i := range convo {
-		s[i] = FormatMessage(convo[i])
+		s[i] = fn(convo[i])
 	}
 	return s
 }
@@ -116,6 +122,12 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 		return formatAux(cm.Aux)
 	}
 	if cm.IsEmpty() {
+		if len(cm.PendingToolCalls) != 0 {
+			bb := ncode.TwistAny(cm.PendingToolCalls.Combined().ToJSON(), func(v json.RawMessage) []byte {
+				return v
+			})
+			return string(bytes.Join(bb, []byte("\n")))
+		}
 		return ""
 	}
 	if cm.Role != "" && cm.Role != "assistant" {
@@ -130,7 +142,7 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Role == "" {
 		cm.Role = "???"
 	}
-	if strings.TrimSpace(cm.Content) == "" && len(cm.ToolCalls) == 0 {
+	if strings.TrimSpace(cm.Content) == "" && cm.Reasoning == "" && len(cm.ToolCalls) == 0 {
 		cm.Content = "[pending]"
 	}
 	var buf strings.Builder
@@ -143,16 +155,20 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 		_, _ = fmt.Fprintf(&buf, " (%s)", cm.From)
 	}
 	buf.WriteString(": ")
-	buf.WriteString(cm.Content)
-	if len(cm.ToolCalls) == 0 {
-		return buf.String()
-	}
-	buf.WriteString("\n---\n")
-	for i := range cm.ToolCalls {
-		buf.WriteString("tool call:\n```json\n")
-		buf.WriteString(string(cm.ToolCalls[i])) // is js, no newline
-		buf.WriteString("\n```\n---\n")
-	}
+	old := mllm.ToolWriterOut
+	mllm.ToolWriterOut = &buf
+	_ = mllm.NewHandlerOut(&buf, mllm.DefaultThinkPre, mllm.DefaultThinkPost).HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
+	mllm.ToolWriterOut = old // TODO
+	/*
+		if len(cm.ToolCalls) == 0 {
+			return buf.String()
+		}
+		buf.WriteString("\n---\n")
+		for i := range cm.ToolCalls {
+			buf.WriteString("tool call:\n```json\n")
+			buf.WriteString(string(cm.ToolCalls[i])) // is js, no newline
+			buf.WriteString("\n```\n---\n")
+		}*/
 	return buf.String()
 }
 
