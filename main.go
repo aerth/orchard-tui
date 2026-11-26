@@ -95,7 +95,8 @@ var global = struct {
 	cancelGen func(error)   // cancel latest gen, replaced by [startGen]
 	envFile   string        // cmdline flag, may be 'none'
 	role      string        // to read ./roles/match*.md
-	Config    orchard.Config
+	Username  string        // for orchard.Config
+	// Config    orchard.Config
 }{
 	cancelGen: func(error) {},
 }
@@ -184,14 +185,19 @@ func main() {
 	sloglvl.Set(slog.LevelDebug)
 	var dbfile string
 	var smoketest bool
+	var nowflag bool
+	flag.BoolVar(&nowflag, "now", nowflag, "dont perform startup check")
 	log.SetFlags(0)
 	mllm.Flags()
 	compactor.Flags()
 	orchard.Flags(sloglvl)
+	orchard.UseFns = true
+	_ = toolboxes.BackgroundToolWrapFunc
+	orchard.ExtendedFlags()
 	Flags(&dbfile, &smoketest)
 	flag.Parse() // orchard flags might change dir
 	loadEnv()
-	start(dbfile, smoketest)
+	start(dbfile, nowflag, smoketest)
 }
 
 func loadEnv() {
@@ -230,7 +236,7 @@ func loadTools() mllm.Tools {
 	return tools
 }
 
-func start(dbfile string, smoketest bool) {
+func start(dbfile string, nowflag bool, smoketest bool) {
 	wd, err := os.Getwd()
 	if err != nil {
 		log.Fatalf("getwd: %+v", err)
@@ -258,7 +264,7 @@ func start(dbfile string, smoketest bool) {
 		global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
 	}
 	tools := loadTools() // scan toolbox dir
-	if err := main2(tools, smoketest); err != nil {
+	if err := main2(tools, nowflag, smoketest); err != nil {
 		if !errors.Is(err, ErrConfig) {
 			slog.Error("fatal", "err", err)
 		} else {
@@ -281,9 +287,10 @@ var (
 	cancelchan = make(chan os.Signal, 10)
 )
 
-func main2(tools mllm.Tools, smoketest bool) error {
-	ocfg := global.Config
-	ocfg.E = mllm.Default()
+func main2(tools mllm.Tools, nowFlag, smoketest bool) error {
+	ocfg := orchard.New()
+	ocfg.E.Options.StreamOptions = map[string]any{"include_usage": true}
+	ocfg.UserName = global.Username
 	ocfg.DB = global.gdbx
 	ocfg.Toolbox = tools
 	ocfg.PromptSuffix = "We are in a TUI that renders markdown nicely for the user."
@@ -313,6 +320,16 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	if !isLocal(ocfg.E.Host.Host) {
 		mllm.DefaultKeepAlive = 0
 	}
+	if len(orchard.Fns) != 0 {
+		for _, fn := range orchard.Fns {
+			if err := fn(&ocfg); err != nil {
+				persistence.Closedb(global.gdb)
+				return stackerr.Errorf("migration function failed: %w", err)
+			}
+		}
+		println("migrations completed")
+		return nil
+	}
 	// rendered
 	fmt.Println(welcomepage.Welcomemodel{}.View().Content)
 	if global.gdbx == nil {
@@ -332,8 +349,8 @@ func main2(tools mllm.Tools, smoketest bool) error {
 		if len(got) != 0 {
 			convo = got
 		}
-		username := global.Config.UserName
-		botname := global.Config.E.From
+		username := ocfg.UserName
+		botname := ocfg.E.From
 		for i := range convo {
 			needsUpdate := false
 			if convo[i].MessageID == uuid.Nil() {
@@ -385,10 +402,12 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	}
 	fmt.Println()
 	requireBashApprovalIfNewb()
-	if err := startupcheck(ocfg, os.Stdout); err != nil {
-		fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
-		persistence.Closedb(global.gdb)
-		return ErrConfig
+	if !nowFlag {
+		if err := startupcheck(ocfg, os.Stdout); err != nil {
+			fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
+			persistence.Closedb(global.gdb)
+			return ErrConfig
+		}
 	}
 	if !smoketest && !mllm.Quiet {
 		// log stuff
@@ -452,8 +471,10 @@ func main2(tools mllm.Tools, smoketest bool) error {
 	if smoketest {
 		return nil
 	}
-	fmt.Println("To proceed, press ENTER to open the chat interface.")
-	_, _ = os.Stdin.Read([]byte{0})
+	if !nowFlag {
+		fmt.Println("To proceed, press ENTER to open the chat interface.")
+		_, _ = os.Stdin.Read([]byte{0})
+	}
 	signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if _, err := p.Run(); err != nil {
 		return fmt.Errorf("%w", err)
