@@ -77,23 +77,11 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	ta.KeyMap.InsertNewline.SetEnabled(false)
 
 	if mllm.DefaultThread == uuid.Nil() {
-		slog.Error("nil thread ID")
+		slog.Error("nil thread ID is not yet supported, pick different one") // TODO: nil threadID causes issues somewhere for now
 		return nil
 	} else {
 		slog.Info("welcome thread", "id", mllm.DefaultThread)
 	}
-	//var convo mllm.ChatMessages
-	ocfg.E.PreRequest = func(request *mllm.ChatRequest) error {
-		if request == nil {
-			return nil
-		}
-		var req mllm.ChatRequest = *request
-		req.Messages = slices.Clone(req.Messages)
-		// TODO copy ChatRequest
-		go global.SendFunc(req) // for the "most recent request" view
-		return nil
-	}
-
 	// add previous convo to view
 	if len(convo) != 0 {
 		topTime := convo.Top().CreatedAt
@@ -292,10 +280,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			slog.Info("enter", "size_convo", len(m.convo), "top", m.convo.Top().Aux)
 			if !m.textarea.Focused() { // home page
 				m.textarea.Focus()
+				slog.Info("wasnt focused")
 				return m, nil
 			}
 			val := m.textarea.Value()
 			if strings.TrimSpace(val) == "" {
+				slog.Debug("was empty input")
 				return m, nil
 			}
 			if val[0] == '/' || val[0] == '!' || isCommandWord(val) {

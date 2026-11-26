@@ -1,0 +1,89 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/orchard"
+	"github.com/aerth/orchard-tui/pkg/roles"
+	"github.com/aerth/orchard-tui/pkg/uistream"
+	"github.com/aerth/orchard/pkg/compactor"
+)
+
+func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
+	e.PreTextHook = pending.PreText
+	e.NonTextHook = pending.NonText
+	// simple pre-request updates the mostRecentRequest page
+	e.E.PreRequest = func(request *mllm.ChatRequest) error {
+		if request == nil {
+			return nil
+		}
+		req := *request // TODO: not yet completely json-go-json unmarshalable yet
+		req.Messages = slices.Clone(req.Messages)
+		go global.SendFunc(req) // for the "most recent request" view
+		return nil
+	}
+
+	e.PreToolHook = func(ctx context.Context, name string, args map[string]any) error {
+		if len(approvals.allowedToolNames) != 0 && !slices.Contains(approvals.allowedToolNames, name) {
+			return fmt.Errorf("tool never existed")
+		}
+		if slices.Contains(approvals.needsApprovals, name) {
+			req := createRequest("Tool run: " + name)
+			go global.SendFunc(fmt.Sprintf("You must `/approve` or `/deny` the request to run %q tool:\n%s", name, req.UUID.String()))
+		waiting:
+			for !isResolved(req.UUID) {
+				select {
+				case <-ctx.Done():
+					// ctrl+c pressed. there is no timeout
+					return context.Cause(ctx)
+				case <-time.After(time.Second):
+					if isResolved(req.UUID) {
+						break waiting
+					}
+					slog.Warn("waiting for approval or disapproval", "id", req.UUID.String())
+				}
+			}
+			if !getResolved(req.UUID).Approved {
+				return fmt.Errorf("that tool call was denied") // TODO: more info, AND hook error that allows continue orchard loop
+			}
+		}
+		return nil
+	}
+	//e.FinishHook = pending.Finish
+	if global.role != "" {
+		role, err := roles.ReadRole(global.role)
+		if err != nil {
+			slog.Error("error streaming", "err", err)
+			go global.SendFunc(err)
+		}
+		e.PromptSuffix = role
+	}
+
+	// for page4
+	e.PreTextHookEditP2 = func(ctx context.Context, convo mllm.ChatMessages) (mllm.ChatMessages, error) {
+		go global.SendFunc(SystemMessageUpdate(convo[0].Content))
+		return convo, nil
+	}
+	// compressor ui stream
+	e.PreTextHookEditP1 = func(ctx context.Context, convo mllm.ChatMessages) (mllm.ChatMessages, error) {
+		x := e.E      // use e
+		x.Tools = nil // no tools
+		if x.Options == nil {
+			x.Options = &mllm.Options{}
+		}
+		x.Options = new(*x.Options)
+		x.Options.Debug = 2
+		ctx = mllm.WithClient(ctx, x)
+		xconvo, err := compactor.V1(ctx, convo)
+		// handle UI sync in AfterCompress
+		return xconvo, err
+	}
+	e.AfterCompress = func(convo mllm.ChatMessages) {
+		go global.SendFunc(CompressedConvo{M: convo}) // blocks
+	}
+}
