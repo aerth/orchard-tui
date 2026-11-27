@@ -52,8 +52,12 @@ jobs:
             ${{ env.REGISTRY }}/${{ github.repository }}:latest
             ${{ env.REGISTRY }}/${{ github.repository }}:${{ github.sha }}
 
+      - name: Compile artifact
+        run: |
+          make
+          sha256sum bin/orchard-tui
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: build-output
-          path: ./bin/orchard-tui
+          path: bin/orchard-tui
