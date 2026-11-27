@@ -12,7 +12,6 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"maps"
 	"math/rand"
 	"net"
 	"os"
@@ -30,12 +29,12 @@ import (
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
-	"github.com/aerth/orchard-tui/pkg/orchardyml"
 	"github.com/aerth/orchard-tui/pkg/persistence"
 	"github.com/aerth/orchard-tui/pkg/skillfinder"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard-tui/pkg/welcomepage"
 	"github.com/aerth/orchard/pkg/compactor"
+	"github.com/aerth/orchard/pkg/orchardyml"
 	"github.com/aerth/orchard/pkg/toolboxes"
 	"gorm.io/gorm"
 )
@@ -186,6 +185,10 @@ func main() {
 	var dbfile string
 	var smoketest bool
 	var nowflag bool
+	if err := orchardyml.Load(); err != nil {
+		println(err.Error())
+		os.Exit(1)
+	}
 	flag.BoolVar(&nowflag, "now", nowflag, "dont perform startup check")
 	log.SetFlags(0)
 	mllm.Flags()
@@ -376,8 +379,6 @@ func main2(tools mllm.Tools, nowFlag, smoketest bool) error {
 	if ocfg.Think == nil {
 		ocfg.Think = orchard.GetDefaults().Think // might still be nil if prefer default think
 	}
-	yopt := orchardyml.LocateParse()
-	maps.Copy(orchard.Custom.PostToolHookCommands, yopt.ToolHooks)
 	fmt.Println("model:          ", ocfg.E.Model)
 	fmt.Println("think:          ", ocfg.Think, orchard.GetDefaults().Think)
 	fmt.Println("tool keep:", compactor.CompactToolOutputLen)
