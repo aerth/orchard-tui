@@ -80,7 +80,7 @@ func FormatMessage(cm mllm.ChatMessage) string {
 	if mdrend == nil || alreadyTermRendered(cm.Aux) {
 		return x
 	}
-	y, z := mdrend.Render(x, tuilite.StyleB)
+	y, z := mdrend.Render(x, tuilite.StyleA)
 	if z != nil {
 		slog.Error("markdown", "err", z)
 		return x
@@ -216,7 +216,7 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 			buf.WriteString("\n```\n")
 		}
 	}
-	return buf.String()
+	return strings.TrimSpace(buf.String())
 }
 
 func NewAux(s string, threadID uuid.UUID) *mllm.ChatMessage {
