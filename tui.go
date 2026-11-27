@@ -123,24 +123,32 @@ func (m model) Init() tea.Cmd {
 	if m.Stickybottom {
 		m.viewport.GotoBottom()
 	}
-	return textarea.Blink
+	return tea.Sequence(textarea.Blink, tuilite.SendMessage(tuilite.TickMsg{D: time.Second}))
 }
 
 // Update see [model.View] and [model.Init]
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	slog.Debug("received event", "ev", msg)
 	t1 := time.Now()
+	typ := fmt.Sprintf("%T", msg)
+	//slog.Debug("received event", "ev", msg, "typ", typ)
 	defer func() {
 		if d := time.Since(t1); d > time.Second/2 {
-			slog.Warn("slow render", "d", d.String())
+			slog.Warn("slow render", "d", d.String(), "typ", typ)
 		}
 	}()
 	switch msg := msg.(type) {
 	default:
-		typ := fmt.Sprintf("%T", msg)
 		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") && !strings.HasPrefix(typ, "uv.") {
 			slog.Error(fmt.Sprintf("unknown packet %s %#v", typ, msg))
 		}
+	case tuilite.TickMsg:
+		m.renderConvo(true)
+		return m, tea.Batch(func() tea.Msg {
+			time.Sleep(msg.D)
+			msg.N++
+			msg.T = time.Now()
+			return msg
+		})
 	case UnBlur:
 		m.textarea.Focus()
 		m.textarea.Placeholder = pl1
@@ -213,11 +221,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.renderConvo(false)
 		return m, nil
 	case uistream.Frag: // incoming assistant stream, fast
-		if msg.M.IsBlank() && msg.M.Usage == nil {
-			slog.Error("got empty frag", "fragment", msg)
-			return m, nil
-		}
 		//l := len(m.convo)
+		if msg.ID == uuid.Nil() {
+			slog.Warn("nil message id found", "frag", msg)
+		}
 		at := m.convo.IndexOf(msg.ID)
 		if at < 0 {
 			slog.Error("frag convo", "convo", len(m.convo), "at", at, "want", msg.ID, "top", m.convo.Top().MessageID)
@@ -237,14 +244,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.viewport.GotoBottom()
 		}
 	case tea.WindowSizeMsg:
-		m.viewport.SetWidth(msg.Width)
-		m.textarea.SetWidth(msg.Width)
-		m.viewport.SetHeight(msg.Height - m.textarea.Height())
-		rendering.UpdateWidth(msg.Width)
-		m.renderConvo(true)
-		if m.Stickybottom {
-			m.viewport.GotoBottom()
+		m.Size.WindowSizeMsg = msg
+		m.Size.Dirty = true
+		d := time.Since(m.Size.At)
+		if d > time.Second/2 {
+			m.resizer(msg)
+			m.Size.At = time.Now()
+			m.Size.Dirty = false
 		}
+		return m, nil
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		switch key {
@@ -334,14 +342,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.textarea.Placeholder = pl2
 			m.textarea.Blur()
-			{
-				go startGen(context.TODO(), m.ocfg,
-					slices.DeleteFunc(slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
-					&uistream.PendingStreamTUI{
-						From:   m.ocfg.E.From,
-						Thread: m.threadID,
-					})
-			}
+			go startGen(context.TODO(), m.ocfg,
+				slices.DeleteFunc(
+					slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
+				&uistream.PendingStreamTUI{
+					From:   m.ocfg.E.From,
+					Thread: m.threadID,
+				})
 			return m, nil
 		default:
 			if s := msg.String(); strings.Count(s, "+") != 0 {
@@ -361,6 +368,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+func (m *model) resizer(msg tea.WindowSizeMsg) {
+	m.Size.WindowSizeMsg = msg
+	m.Size.At = time.Now()
+	m.viewport.SetWidth(msg.Width)
+	m.textarea.SetWidth(msg.Width)
+	m.viewport.SetHeight(msg.Height - m.textarea.Height())
+	rendering.UpdateWidth(msg.Width)
+	m.renderConvo(true)
+	if m.Stickybottom {
+		m.viewport.GotoBottom()
+	}
 }
 
 type model struct {
@@ -384,6 +404,12 @@ type model struct {
 	mostRecentRequest      mllm.ChatRequest
 	mostRecentResponse     mllm.ChatResponse
 	mostRecentSystemPrompt string
+
+	Size struct {
+		tea.WindowSizeMsg
+		At    time.Time
+		Dirty bool
+	}
 }
 
 var pages = []string{
