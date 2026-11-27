@@ -56,8 +56,9 @@ jobs:
         run: |
           make
           sha256sum bin/orchard-tui
+          mv bin/orchard-tui /bin/orchard-tui
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: build-output
-          path: bin/orchard-tui
+          path: /bin/orchard-tui
