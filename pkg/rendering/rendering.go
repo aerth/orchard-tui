@@ -152,6 +152,10 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Role == "tool" && HideToolOut {
 		return ""
 	}
+	if cm.Role == "tool" && mllm.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.TruncateLogToolOutChars {
+		cm.Content = cm.Content[:mllm.TruncateLogToolOutChars]
+	}
+
 	if cm.Role != "" && cm.Role != "assistant" {
 		role := []rune(cm.Role)
 		role[0] = unicode.ToTitle(role[0])
@@ -206,17 +210,26 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 			buf.WriteString("\n```\n---\n")
 		}*/
 	if !mllm.HideUsageStats {
-		if cm.Usage != nil {
+		if cm.Usage != nil && cm.Timings != nil {
+			buf.WriteString("\n")
+			buf.WriteString(indent(italicMarkdown(mllm.NewStats(*cm.Usage, *cm.Timings).SummaryString()), 2))
+			buf.WriteString("\n---\n")
+		} else if cm.Usage != nil {
 			buf.WriteString("\n```json\n")
 			buf.WriteString(ncode.JSONString(cm.Usage))
 			buf.WriteString("\n```\n")
-		} else if mllm.DebugLLM2 {
+		} else if cm.Timings != nil {
 			buf.WriteString("\n```json\n")
-			buf.WriteString(ncode.JSONString(map[string]any{"uhoh": "no-usage found in reply"}))
+			buf.WriteString(ncode.JSONString(cm.Timings))
 			buf.WriteString("\n```\n")
 		}
 	}
 	return strings.TrimSpace(buf.String())
+}
+
+func indent(s string, i int) string {
+	space := strings.Repeat(" ", i)
+	return space + strings.ReplaceAll(s, "\n", "\n"+space)
 }
 
 func NewAux(s string, threadID uuid.UUID) *mllm.ChatMessage {
