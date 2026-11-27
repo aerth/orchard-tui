@@ -113,6 +113,14 @@ type (
 	}
 )
 
+func slogReplace(groups []string, a slog.Attr) slog.Attr {
+	if a.Key == slog.SourceKey {
+		src := a.Value.Any().(*slog.Source)
+		a.Value = slog.StringValue(fmt.Sprintf("%s#%d (%s)", filepath.Base(src.File), src.Line, filepath.Base(src.Function)))
+	}
+	return a
+}
+
 func randomPrompt() string {
 	a := []string{
 		"What directory are we in?",
@@ -431,8 +439,9 @@ func main2(tools mllm.Tools, nowFlag, smoketest bool) error {
 			}
 		}()
 		slog.SetDefault(slog.New(slog.NewJSONHandler(logfile, &slog.HandlerOptions{
-			AddSource: true,
-			Level:     sloglvl,
+			AddSource:   true,
+			Level:       sloglvl,
+			ReplaceAttr: slogReplace,
 		})))
 		slog.Info("Hello Orchard")
 	} else {
