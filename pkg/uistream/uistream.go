@@ -24,10 +24,9 @@ type (
 	NewAppendMessage mllm.ChatMessage // NewAppendMessage  (tool,toolout,empty assistant) to add to UI convo
 	// Frag fills in the empty assistant message that has matching ID
 	Frag struct {
-		ID    uuid.UUID
-		M     mllm.ChatMessage
-		Done  bool
-		Usage *mllm.Usage
+		ID   uuid.UUID
+		M    mllm.ChatMessage
+		Done bool
 	}
 )
 
@@ -83,7 +82,6 @@ func (p *PendingStreamTUI) PreText() error {
 }
 
 func (p *PendingStreamTUI) Reset() {
-	//slog.Info("resetting", "p", p)
 	p.cr = mllm.ChatResponse{}
 	p.cur = nil
 	p.post = nil
@@ -97,27 +95,25 @@ func (p *PendingStreamTUI) StreamHandler(cr mllm.ChatResponse) error {
 		debug.PrintStack()
 		return stackerr.Errorf("PendingStreamTUI.cur is nil, did you forget PreText?")
 	}
-	if p.cr.Done { // was previous turn
-		slog.Error("previous was not blanked", "m", p.cr.Message)
-		p.cr = mllm.ChatResponse{}
+	if cr.Object != "chat.completion.chunk" {
+		slog.Warn("got type", "o", cr.Object)
 	}
-	// Handler gathers the message
 	if err := p.cr.Handler(cr); err != nil {
 		go SendFunc(stackerr.Errorf("cr.Handler %w %#v", err, cr))
 		return stackerr.Errorf("%w", err)
 	}
 	p.cur.Message = p.cr.Message // since p.cur is a different..
-	if cr.Done || time.Since(lastsent) > Refresh {
+	if p.cr.Done || time.Since(lastsent) > Refresh {
 		lastsent = time.Now()
 		if p.cur.IsBlank() && cr.Usage == nil && len(cr.Message.PendingToolCalls) == 0 {
 			slog.Warn("sending blank", "x", cr, "p", p.cr)
 		}
 		// TODO: other
 		x := *p.cur
-		go SendFunc(Frag{M: x, Done: p.cr.Done, ID: p.cur.MessageID, Usage: p.cr.Usage})
-	}
-	if cr.Done {
-		p.cr = mllm.ChatResponse{}
+		if cr.Usage != nil {
+			x.Usage = cr.Usage
+		}
+		go SendFunc(Frag{M: x, Done: p.cr.Done, ID: p.cur.MessageID})
 	}
 	return nil
 }
