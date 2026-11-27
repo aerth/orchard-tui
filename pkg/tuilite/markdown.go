@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/glamour/v2"
 	"charm.land/glamour/v2/styles"
+	"charm.land/lipgloss/v2"
 )
 
 var ErrUserCtrlC = errors.New("ctrl+c pressed")
@@ -63,22 +65,38 @@ func NewRenderer(width int) *MarkdownRenderer {
 	innerWidth := max(80, width-40)
 	horizontalBar := strings.Repeat("─", innerWidth)
 
+	hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
+
 	// Dynamically build the frames
-	customStyle := styles.DarkStyleConfig
+	customStyle := styles.TokyoNightStyleConfig
+	altStyle := styles.DraculaStyleConfig
+	if !hasDarkBG {
+		println("IS NOT DARK")
+		customStyle = styles.LightStyleConfig
+		altStyle = *new(styles.LightStyleConfig)
+	}
 	customStyle.Emph.Faint = new(true)
 	customStyle.Emph.Color = new("244")
 	customStyle.Text.Color = new("14")
 	customStyle.CodeBlock.BlockPrefix = "╭" + horizontalBar + "╮\n"
 	customStyle.CodeBlock.BlockSuffix = "\n╰" + horizontalBar + "╯"
 	customStyle.CodeBlock.IndentToken = new("│ ")
-	customStyle.CodeBlock.Indent = new(uint(0))
-	flags := []glamour.TermRendererOption{glamour.WithWordWrap(width), glamour.WithPreservedNewLines(), glamour.WithEmoji()}
-	r, err := glamour.NewTermRenderer(append(flags, glamour.WithStyles(customStyle))...)
+	customStyle.CodeBlock.Indent = new(uint(1))
+	customStyle.Document.Margin = new(uint(1))
+	flags := []glamour.TermRendererOption{
+		glamour.WithWordWrap(width),
+		glamour.WithPreservedNewLines(), glamour.WithEmoji(),
+		// glamour.WithEnvironmentConfig(),
+	}
+	r, err := glamour.NewTermRenderer(append(flags,
+		glamour.WithStyles(customStyle))...)
 	if err != nil {
 		slog.Error("could not make renderer", "err", err)
 		return nil
 	}
-	alt, err := glamour.NewTermRenderer(append(flags, glamour.WithStyles(styles.DraculaStyleConfig))...)
+	alt, err := glamour.NewTermRenderer(append(flags,
+		glamour.WithStyles(altStyle))...)
+	//			styles.DraculaStyleConfig))...)
 	if err != nil {
 		slog.Error("could not make alt renderer", "err", err)
 		return nil
