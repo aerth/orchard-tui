@@ -152,6 +152,29 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		orchard.GetDefaults().Think = m.ocfg.Think // TODO: remove
 		return m.WithTextMessage(fmt.Sprintf("current think is now: %v", m.ocfg.Think)), nil
 
+	case "hide":
+		if len(args) != 2 {
+			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", mllm.HideThink, mllm.HideToolCalls, rendering.HideToolOut, mllm.HideUsageStats)), nil
+		}
+		switch args[1] {
+		default:
+			return m.WithTextMessage("usage: /hide [think|calls|toolout] to toggle display"), nil
+		case "think":
+			mllm.HideThink = !mllm.HideThink
+			m.renderConvo(true)
+		case "calls":
+			mllm.HideToolCalls = !mllm.HideToolCalls
+			m.renderConvo(true)
+		case "toolout":
+			rendering.HideToolOut = !rendering.HideToolOut
+			m.renderConvo(true)
+		case "usage":
+			mllm.HideUsageStats = !mllm.HideUsageStats
+			m.renderConvo(true)
+
+		}
+
+		return m, nil
 	case "debug":
 		n := m.ocfg.E.Options.Debug
 		m.ocfg.E.Options.Debug = (n + 1) % 3
