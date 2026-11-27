@@ -161,7 +161,8 @@ func toolboxesLoad(dirsfull string) (mllm.Tools, error) {
 var sloglvl = new(slog.LevelVar)
 
 func isLocal(s string) bool {
-	if net.ParseIP(s).String() == s {
+	ip, _, _ := net.SplitHostPort(s)
+	if net.ParseIP(ip).String() == ip {
 		return true
 	}
 	if strings.Contains(s, ".home.arpa") {
