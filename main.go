@@ -298,7 +298,7 @@ func getnames(tools mllm.Tools) []string {
 
 var (
 	ErrConfig  = errors.New("bad config")
-	cancelchan = make(chan os.Signal, 10)
+	cancelchan = make(chan os.Signal, 10000)
 )
 
 func main2(nowFlag, smoketest bool) error {
@@ -457,12 +457,20 @@ func main2(nowFlag, smoketest bool) error {
 	uistream.SendFunc = func(v any) {
 		p.Send(v)
 	}
+	if smoketest {
+		return nil
+	}
 	go func() {
 		x := 0
 		var t1 time.Time
 		for sig := range cancelchan {
-			global.cancelGen(fmt.Errorf("received signal %s", sig.String()))
 			x++
+			if x > 4 && time.Since(t1) < time.Second*10 {
+				slog.Error("too many signals")
+				os.Exit(1)
+			}
+			global.cancelGen(fmt.Errorf("received signal %s", sig.String()))
+			go global.SendFunc(sig) // still sending the signal for ui to cancel
 			slog.Error("got signal", "also", len(cancelchan), "x", x)
 			if time.Since(t1) > time.Second*10 {
 				x = 1
@@ -470,22 +478,14 @@ func main2(nowFlag, smoketest bool) error {
 				slog.Error("too many signals")
 				go global.SendFunc(tea.QuitMsg{})
 			}
-			if x > 4 && time.Since(t1) < time.Second*10 {
-				slog.Error("too many signals")
-				os.Exit(1)
-			}
 			t1 = time.Now()
-			go global.SendFunc(sig) // still sending the signal for ui to cancel
 		}
 	}()
-	if smoketest {
-		return nil
-	}
+	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if !nowFlag {
 		fmt.Println("To proceed, press ENTER to open the chat interface.")
 		_, _ = os.Stdin.Read([]byte{0})
 	}
-	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if _, err := p.Run(); err != nil {
 		return fmt.Errorf("%w", err)
 	}

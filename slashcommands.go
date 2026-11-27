@@ -22,10 +22,8 @@ import (
 
 func (m *model) addNewM(msg mllm.ChatMessage) {
 	m.convo = append(m.convo, msg)
+	m.messages = append(m.messages, "")
 	m.renderConvo(false)
-	if m.Stickybottom {
-		m.viewport.GotoBottom()
-	}
 }
 
 func (m *model) addNewMessage(role string, content string) {

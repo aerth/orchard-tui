@@ -30,8 +30,6 @@ var _ = programOptions
 
 // View see [model.Update] [model.Init]
 func (m model) View() tea.View {
-	m.viewport.FillHeight = false
-	m.viewport.SoftWrap = true
 	viewportView := m.viewport.View()
 	//slog.Info("viewport", "size", len(viewportView))
 	var v tea.View
@@ -46,43 +44,41 @@ func (m model) View() tea.View {
 		c.Y += lipgloss.Height(viewportView)
 	}
 	v.Cursor = c
-	v.AltScreen = false
+	v.AltScreen = !rendering.IsRaw()
 	v.WindowTitle = "Orchard AI"
 	v.MouseMode = tea.MouseModeCellMotion
 	return v
 }
 
 const (
-	pl1 = "Send a message. Press Ctrl+Q to quit. Shift+Tab to toggle markdown."
+	pl1 = "Send a message. Press Ctrl+Q to quit. Shift+Tab to toggle markdown. Try /help"
 	pl2 = "Waiting for agent... Press Ctrl+C to halt this run."
 )
 
 func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
+	// prompt input
 	ta := textarea.New()
 	ta.Placeholder = pl1
 	ta.SetVirtualCursor(false)
 	ta.Focus() // activate input textarea
-
 	ta.Prompt = "┃ "
-	ta.CharLimit = 28000
-
-	ta.MinHeight = 2
+	ta.CharLimit = 28000 // TODO: how much
+	ta.MinHeight = 4
 	ta.DynamicHeight = true
 
 	// Remove cursor line styling
-	s := ta.Styles()
-	s.Focused.CursorLine = lipgloss.NewStyle()
-	ta.SetStyles(s)
+	// s := ta.Styles()
+	// s.Focused.CursorLine = lipgloss.NewStyle()
+	// ta.SetStyles(s)
 
 	ta.ShowLineNumbers = true
-	ta.SetWidth(120)
 
-	vp := viewport.New(viewport.WithWidth(30), viewport.WithHeight(10))
+	vp := viewport.New(viewport.WithWidth(80), viewport.WithHeight(10))
+	vp.MouseWheelEnabled = true
+	vp.MouseWheelDelta = 10
 	vp.KeyMap.Left.SetEnabled(false)
 	vp.KeyMap.Right.SetEnabled(false)
-
 	ta.KeyMap.InsertNewline.SetEnabled(false)
-
 	if mllm.DefaultThread == uuid.Nil() {
 		slog.Error("nil thread ID is not yet supported, pick different one") // TODO: nil threadID causes issues somewhere for now
 		return nil
@@ -97,20 +93,20 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 			convo = convo[:len(convo)-1]
 		}
 		if len(convo) != 0 {
-			convo = append(convo, *mllm.Message{Role: "user", Content: fmt.Sprintf("The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second))}.ToThreadMessage("", ocfg.E.ThreadID))
+			convo = append(convo, *mllm.Message{Role: "system", Content: fmt.Sprintf("The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second))}.ToThreadMessage("", ocfg.E.ThreadID))
 		}
 	}
 	if ta.Length() == 0 && len(convo) == 0 {
 		ta.InsertString(randomPrompt())
 	}
 	x := model{
-		textarea:     ta,
-		viewport:     vp,
-		err:          nil,
-		page:         1, // home page
-		threadID:     mllm.DefaultThread,
-		ocfg:         ocfg,
-		messages:     rendering.RenderConvoSlice(convo, rendering.FormatMessageRaw),
+		textarea: ta,
+		viewport: vp,
+		err:      nil,
+		page:     1, // home page
+		threadID: mllm.DefaultThread,
+		ocfg:     ocfg,
+		//	messages:     rendering.RenderConvoSlice(convo, rendering.FormatMessageRaw),
 		convo:        convo,
 		Stickybottom: true,
 	}
@@ -126,28 +122,42 @@ func (m model) Init() tea.Cmd {
 }
 
 // Update see [model.View] and [model.Init]
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 	t1 := time.Now()
-	typ := fmt.Sprintf("%T", msg)
-	//slog.Debug("received event", "ev", msg, "typ", typ)
+	t2 := time.Now() // set below
+	typ := fmt.Sprintf("%T", msgIn)
 	defer func() {
 		if d := time.Since(t1); d > time.Second/2 {
-			slog.Warn("slow render", "d", d.String(), "typ", typ)
+			slog.Warn("slow render", "d", d.String(), "typ", typ, "d2", time.Since(t2).String())
 		}
 	}()
-	switch msg := msg.(type) {
+
+	switch msg := msgIn.(type) {
+	case tea.MouseWheelMsg:
+		slog.Info("sent mouse wheel direct", "m", msg)
+		var cmd tea.Cmd
+		m.viewport, cmd = m.viewport.Update(msg)
+		return m, cmd
+	}
+	switch msg := msgIn.(type) {
 	default:
 		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") && !strings.HasPrefix(typ, "uv.") {
-			slog.Error(fmt.Sprintf("unknown packet %s %#v", typ, msg))
+			slog.Error("received event", "ev", msg, "typ", typ)
+		} else {
+			slog.Debug("received event", "ev", msg, "typ", typ)
 		}
 	case tuilite.TickMsg:
-		m.renderConvo(true)
 		return m, tea.Batch(func() tea.Msg {
 			time.Sleep(msg.D)
 			msg.N++
 			msg.T = time.Now()
 			return msg
 		})
+	case tea.EnvMsg, tea.ModeReportMsg, cursor.BlinkMsg:
+		// Textarea should also process cursor blinks.
+		var cmd tea.Cmd
+		m.textarea, cmd = m.textarea.Update(msg)
+		return m, cmd
 	case UnBlur:
 		m.textarea.Focus()
 		m.textarea.Placeholder = pl1
@@ -158,7 +168,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case CompressedConvo:
 		newconvo := msg.M
-
 		slog.Info("received a compressed convo", "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
 		if m.ocfg.DB != nil {
 			ctx := context.TODO()
@@ -184,9 +193,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case struct{}:
 		m.renderConvo(true)
-		if m.Stickybottom {
-			m.viewport.GotoBottom()
-		}
 	case os.Signal:
 		slog.Info("signal received:", "sig", msg)
 		global.cancelGen(fmt.Errorf("received signal: %s", msg.String()))
@@ -214,9 +220,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		slog.Info("got append message", "role", msg.Role, "aux", msg.Aux != nil)
 		m.convo = append(m.convo, mllm.ChatMessage(msg))
 		m.messages = append(m.messages, "")
-		if m.Stickybottom {
-			m.viewport.GotoBottom()
-		}
 		m.renderConvo(false)
 		return m, nil
 	case uistream.Frag: // incoming assistant stream, fast
@@ -242,23 +245,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.convo[at] = msg.M //m.convo[at].Add(msg.M)
 		}
 		m.renderConvo(false)
-		if m.Stickybottom {
-			m.viewport.GotoBottom()
-		}
 	case tea.WindowSizeMsg:
 		m.Size.WindowSizeMsg = msg
 		m.Size.Dirty = true
 		d := time.Since(m.Size.At)
 		if d > time.Second/2 {
-			m.resizer(msg)
+			m.resizer(msg, true)
 			m.Size.At = time.Now()
 			m.Size.Dirty = false
+		} else {
+			m.resizer(msg, false)
+			rendering.UpdateWidth(msg.Width)
 		}
+		return m, nil
+	case tea.MouseMotionMsg:
+		// TODO: wtf
 		return m, nil
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		switch key {
-		case "ctrl+1":
+		case "ctrl+1": // TODO: other keybinds/ways to get to different pages
 			m.page = 1
 			m.syncpage()
 			return m, nil
@@ -283,26 +289,34 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.textarea.InsertRune('\n')
 			var cmd tea.Cmd
 			m.textarea, cmd = m.textarea.Update(msg)
+			m.viewport.SetHeight(m.Size.Height - m.textarea.Height())
 			return m, cmd
 		case "shift+tab":
 			rendering.ToggleMdRend(m.viewport.Width())
 			m.syncpage()
 			return m, nil
 		case "down", "pgdown", "end":
-			if key == "end" {
-				if m.Stickybottom {
-					m.viewport.GotoBottom()
-				}
-			} else {
-				m.viewport, _ = m.viewport.Update(msg)
+			if m.textarea.LineCount() > 1 && key != "pgdown" && m.textarea.Line()+1 == m.textarea.LineCount() {
+				var cmd tea.Cmd
+				m.textarea, cmd = m.textarea.Update(msg)
+				return m, cmd
 			}
+			m.viewport, _ = m.viewport.Update(msg)
 			m.Stickybottom = m.Stickybottom || m.viewport.AtBottom() || key == "end"
+			if m.Stickybottom {
+				m.viewport.GotoBottom()
+			}
 			return m, nil
 		case "up", "pgup", "home":
+			if key != "pgup" && (m.textarea.Column() > 0) {
+				var cmd tea.Cmd
+				m.textarea, cmd = m.textarea.Update(msg)
+				return m, cmd
+
+			}
+			m.viewport, _ = m.viewport.Update(msg)
 			if key == "home" {
 				m.viewport.GotoTop()
-			} else {
-				m.viewport, _ = m.viewport.Update(msg)
 			}
 			m.Stickybottom = false
 			return m, nil
@@ -339,11 +353,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.convo = append(m.convo, *usermsg)
 			m.messages = append(m.messages, "")
 			m.renderConvo(false)
-			if m.Stickybottom {
-				m.viewport.GotoBottom()
-			}
 			m.textarea.Placeholder = pl2
 			m.textarea.Blur()
+			m.viewport.SetHeight(m.Size.Height - m.textarea.Height())
 			go startGen(context.TODO(), m.ocfg,
 				slices.DeleteFunc(
 					slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
@@ -353,34 +365,31 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				})
 			return m, nil
 		default:
-			if s := msg.String(); strings.Count(s, "+") != 0 {
+			/*	if s := msg.String(); strings.Count(s, "+") != 0 {
 				slog.Info("weird button", "m", msg.String())
-			}
+			}*/
 			// Send all other keypresses to the textarea.
 			var cmd tea.Cmd
+			h := m.textarea.Height()
 			m.textarea, cmd = m.textarea.Update(msg)
+			if h2 := m.textarea.Height(); h2 != h {
+				m.viewport.SetHeight(m.Size.Height - h2)
+			}
 			return m, cmd
 		}
-
-	case cursor.BlinkMsg:
-		// Textarea should also process cursor blinks.
-		var cmd tea.Cmd
-		m.textarea, cmd = m.textarea.Update(msg)
-		return m, cmd
 	}
-
 	return m, nil
 }
 
-func (m *model) resizer(msg tea.WindowSizeMsg) {
+func (m *model) resizer(msg tea.WindowSizeMsg, full bool) {
 	m.Size.WindowSizeMsg = msg
 	m.Size.At = time.Now()
 	m.viewport.SetWidth(msg.Width)
 	m.textarea.SetWidth(msg.Width)
-	m.viewport.SetHeight(msg.Height - m.textarea.Height())
+	m.viewport.SetHeight(m.Size.Height - m.textarea.Height())
 	rendering.UpdateWidth(msg.Width)
-	m.renderConvo(true)
-	if m.Stickybottom {
+	m.renderConvo(full)
+	if m.Stickybottom && m.page == 1 {
 		m.viewport.GotoBottom()
 	}
 }
@@ -440,7 +449,6 @@ func (m *model) withAnyAux(v any) model {
 	m.convo = append(m.convo, *latest)
 	m.messages = append(m.messages, "")
 	m.renderConvo(false)
-	m.viewport.GotoBottom()
 	return *m
 }
 
@@ -453,6 +461,17 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 //}
 
 func (m *model) renderConvo(full bool) {
+	var t3 time.Time
+	if m.page != 1 {
+		// skip render convo if not on convo page :)
+		return
+	}
+	defer func() {
+		if t3.IsZero() {
+			return
+		}
+		slog.Info("time3", "t3", time.Since(t3).String())
+	}()
 	full = full || len(m.messages) != len(m.convo)
 	if len(m.convo) != len(m.messages) {
 		slog.Warn("not equ", "c", len(m.convo), "m", len(m.messages), "stack", stackerr.GetFuncCallerInfo().String())
@@ -470,14 +489,21 @@ func (m *model) renderConvo(full bool) {
 		l := len(m.messages)
 		m.messages[l-1] = rfn(m.convo[l-1])
 	}
+	t3 = time.Now()
 	// post render
-	if false {
+	if !rendering.IsRaw() {
 		m.viewport.SetContent(
 			lipgloss.NewStyle().Width(m.viewport.Width()).
-				Render(strings.Join(m.messages, "\n")))
+				Render(m.messages...))
 	} else {
 		m.viewport.SetContent(
 			strings.Join(m.messages, "\n"))
+	}
+	if full {
+		m.Size.Dirty = false
+	}
+	if m.Stickybottom {
+		m.viewport.GotoBottom()
 	}
 }
 

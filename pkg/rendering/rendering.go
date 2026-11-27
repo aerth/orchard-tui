@@ -20,15 +20,22 @@ func IsRaw() bool {
 	return mdrend == nil
 }
 
+var oldrend = mdrend
+
 func Render(s string, style int) (string, error) {
 	return mdrend.Render(s, style)
 }
 
 func ToggleMdRend(widthMaybe int) {
 	if mdrend != nil {
+		oldrend = mdrend
 		mdrend = nil
 	} else {
-		mdrend = tuilite.NewRenderer(widthMaybe)
+		if oldrend != nil {
+			mdrend = oldrend
+		} else {
+			mdrend = tuilite.NewRenderer(widthMaybe)
+		}
 	}
 }
 
@@ -203,6 +210,9 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 		if cm.Usage != nil && cm.Timings != nil {
 			buf.WriteString("\n")
 			buf.WriteString(indent(italicMarkdown(mllm.NewStats(*cm.Usage, *cm.Timings).SummaryString()), 2))
+			if cm.Usage.TotalTokens != nil {
+				fmt.Fprintf(&buf, "  *total count:          %d tokens*\n", *cm.Usage.TotalTokens)
+			}
 			buf.WriteString("\n---\n")
 		} else if cm.Usage != nil {
 			buf.WriteString("\n```json\n")
