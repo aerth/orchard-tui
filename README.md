@@ -13,7 +13,9 @@ Since we use sqlite for persistence, you must have a C compiler. Compiling the s
 Otherwise, orchard-tui is a single executable. You can install it where you prefer.
 Below are a few ways one might install to `~/bin/orchard-tui`
 
-Go get:
+*Don't forget to clone a [toolbox](https://github.com/aerth/orchard-tools) so you have some basic tools to get started.*
+
+### Compile
 
 Install to ~/bin/ directory
 ```bash
@@ -29,6 +31,20 @@ cd orchard-tui
 make && make install
 ~/bin/orchard-tui
 ```
+
+### Docker
+
+Now available in container form, built by robots (CI).
+Latest tools are included (`ORCHARD_TOOLS=/home/username/src/otools`)
+
+To get self-signed LAN LLM to work properly, you may need some volume mounts. Set up an env-file with LLM_HOST, LLM_MODEL, and give it a try in a container to get familiar before installing everywhere!
+
+```bash
+docker run -it -v /etc/ssl/certs:/etc/ssl/certs:ro -v /etc/ca-certificates:/etc/ca-certificates:ro --network host --rm --env-file ~/.config/orchard/env ghcr.io/aerth/orchard-tui:latest
+```
+
+Example dockerized wrapper script might include `-v ./:/src` volume mount to make the current (host) directory as writable in the container. The `WORKDIR` is `/src`. 
+
 
 ## Usage
 
