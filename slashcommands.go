@@ -218,11 +218,11 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		if len(args) == 1 {
 			return m.WithTextMessage("Current role: " + global.role), nil
 		}
-		_, err := roles.ReadRole(args[1])
+		name, err := roles.ReadRole(args[1])
 		if err != nil {
 			return m.WithError(err), nil
 		}
-		global.role = args[1]
+		global.role = name
 		return m.WithTextMessage("Current role: " + global.role), nil
 	case "clear":
 		m.convo = nil
