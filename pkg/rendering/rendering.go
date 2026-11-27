@@ -16,6 +16,10 @@ import (
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 )
 
+func IsRaw() bool {
+	return mdrend == nil
+}
+
 func Render(s string, style int) (string, error) {
 	return mdrend.Render(s, style)
 }
@@ -116,6 +120,21 @@ func formatAux(v any) string {
 	}
 }
 
+func italicMarkdown(s string) string {
+	if s == "" {
+		return ""
+	}
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		if strings.TrimSpace(line) != "" {
+			lines[i] = "*" + line + "*"
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+var HideToolOut = false
+
 // FormatMessageRaw formats a ChatMessage into raw markdown text
 func FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Aux != nil {
@@ -126,8 +145,11 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 			bb := ncode.TwistAny(cm.PendingToolCalls.Combined().ToJSON(), func(v json.RawMessage) []byte {
 				return v
 			})
-			return string(bytes.Join(bb, []byte("\n")))
+			return "PENDING TOOL CALLS: " + string(bytes.Join(bb, []byte("\n")))
 		}
+		return fmt.Sprintf("[empty message] %s", ncode.JSONString(cm))
+	}
+	if cm.Role == "tool" && HideToolOut {
 		return ""
 	}
 	if cm.Role != "" && cm.Role != "assistant" {
@@ -147,18 +169,32 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 	}
 	var buf strings.Builder
 
-	buf.WriteString("AI")
-	if cm.From != "" {
-		fmt.Fprintf(&buf, " (%s)", cm.From)
-	}
-	if cm.From != "" {
-		_, _ = fmt.Fprintf(&buf, " (%s)", cm.From)
-	}
+	buf.WriteString(cm.From)
 	buf.WriteString(": ")
-	old := mllm.ToolWriterOut
-	mllm.ToolWriterOut = &buf
-	_ = mllm.NewHandlerOut(&buf, mllm.DefaultThinkPre, mllm.DefaultThinkPost).HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
-	mllm.ToolWriterOut = old // TODO
+
+	//mllm.HideThink = true // TODO actual hide think here
+	// old: think, content, tools
+	//_ = mllm.NewHandlerOut(&buf, "", "").HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
+
+	// new: do it here
+	if !mllm.HideThink && cm.Reasoning != "" {
+		buf.WriteString("\n")
+		buf.WriteString(italicMarkdown(cm.Reasoning))
+		buf.WriteString("\n")
+	}
+	if cm.Content != "" {
+		buf.WriteString(cm.Content)
+	}
+	if !mllm.HideToolCalls {
+		for _, v := range cm.ToolCalls {
+			buf.WriteString("\ntool call\n```json\n")
+			//	_ = mllm.ToolWriter(&buf, v)
+			var call mllm.Call[json.RawMessage]
+			_ = json.Unmarshal(v, &call)
+			_ = json.NewEncoder(&buf).Encode(call.Function)
+			buf.WriteString("\n```\n")
+		}
+	}
 	/*
 		if len(cm.ToolCalls) == 0 {
 			return buf.String()
@@ -169,6 +205,17 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 			buf.WriteString(string(cm.ToolCalls[i])) // is js, no newline
 			buf.WriteString("\n```\n---\n")
 		}*/
+	if !mllm.HideUsageStats {
+		if cm.Usage != nil {
+			buf.WriteString("\n```json\n")
+			buf.WriteString(ncode.JSONString(cm.Usage))
+			buf.WriteString("\n```\n")
+		} else if mllm.DebugLLM2 {
+			buf.WriteString("\n```json\n")
+			buf.WriteString(ncode.JSONString(map[string]any{"uhoh": "no-usage found in reply"}))
+			buf.WriteString("\n```\n")
+		}
+	}
 	return buf.String()
 }
 
