@@ -76,7 +76,10 @@ func FindSkills(hint ...string) [][2]string {
 	})
 	var a [][2]string
 	for _, dir := range hint {
-		err := filepath.WalkDir(os.ExpandEnv(dir), func(path string, d fs.DirEntry, err error) error {
+		oerr := filepath.WalkDir(os.ExpandEnv(dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return fmt.Errorf("walk: %w", err)
+			}
 			info, err := d.Info()
 			if err != nil {
 				return err
@@ -111,8 +114,8 @@ func FindSkills(hint ...string) [][2]string {
 			a = append(a, [2]string{name, path})
 			return nil
 		})
-		if err != nil {
-			slog.Error("walk dir", "err", err)
+		if oerr != nil {
+			slog.Error("walk dir", "err", oerr)
 			continue
 		}
 	}
