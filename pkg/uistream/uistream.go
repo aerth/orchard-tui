@@ -72,6 +72,7 @@ func (p *PendingStreamTUI) Finish(fullConfo mllm.ChatMessages) {
 
 // PreText pre-generation, append empty (Hook for [orchard.Config])
 func (p *PendingStreamTUI) PreText() error {
+	p.Reset()
 	newone := mllm.Message{Role: "assistant", Content: ""}.ToThreadMessage(p.From, p.Thread) // new ID
 	l := len(p.post)
 	p.post = append(p.post, *newone)
