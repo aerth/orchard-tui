@@ -33,3 +33,12 @@ The Agentic Loop, Tool Runner implementation, and other orchestration-related co
 leverage go 1.23+ features by utilizing the iter package for standard iterators and the enhanced slices and maps packages for optimized, high-performance collection manipulations. prioritize idiomatic, modern go practices that replace manual loops with these built-in utilities to ensure clean and efficient code.
 
 in documentation, types can be referenced by placing in brackets such as `[Foo.Bar]` `[foo.Foo.Bar]` so the user can easily jump around with `gd` in vim.
+
+Use go doc to read documentation for the packages we use, for example:
+
+```bash
+# browse a package
+go doc charm.land/bubbles/v2/textarea
+# show documentation for a symbol
+go doc -all -ex charm.land/bubbles/v2/textarea Model
+```

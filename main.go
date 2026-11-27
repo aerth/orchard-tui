@@ -249,17 +249,12 @@ func loadTools() mllm.Tools {
 }
 
 func start(dbfile string, nowflag bool, smoketest bool) {
-	wd, err := os.Getwd()
-	if err != nil {
-		log.Fatalf("getwd: %+v", err)
-	}
 	// test env quick first
-	client := mllm.Default()
-	if err := client.ValidateConfig(nil); err != nil {
-		log.Fatalf("%+v", stackerr.Errorf("%w", err))
-	}
-	if mllm.DefaultThread == uuid.Nil() {
-		mllm.DefaultThread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
+	{
+		client := mllm.Default()
+		if err := client.ValidateConfig(nil); err != nil {
+			log.Fatalf("%+v", stackerr.Errorf("%w", err))
+		}
 	}
 	if s := os.Getenv("ORCHARD_DB"); s != "" && dbfile == "" {
 		dbfile = tilde(s)
@@ -271,16 +266,22 @@ func start(dbfile string, nowflag bool, smoketest bool) {
 		slog.Info("using ORCHARD_DB", "path", dbfile, "from", s)
 	}
 	if dbfile != "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			log.Fatalf("getwd: %+v", err)
+		}
+		if mllm.DefaultThread == uuid.Nil() {
+			mllm.DefaultThread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
+		}
 		db := persistence.Opendb(dbfile) // open sqlite file
 		global.gdb = db
 		global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
 	}
-	tools := loadTools() // scan toolbox dir
-	if err := main2(tools, nowflag, smoketest); err != nil {
-		if !errors.Is(err, ErrConfig) {
-			slog.Error("fatal", "err", err)
+	if err := main2(nowflag, smoketest); err != nil {
+		if errors.Is(err, ErrConfig) {
+			fmt.Println("Example environment: LLM_HOST='https://ollama.home.arpa/v1/chat/completions'  LLM_MODEL=gemma4:12b LLM_API_KEY=12345", "error:", err)
 		} else {
-			fmt.Println("Example: LLM_HOST='https://ollama.home.arpa/v1/chat/completions'  LLM_MODEL=gemma4:12b LLM_API_KEY=12345")
+			slog.Error("fatal", "err", err)
 		}
 		os.Exit(1)
 	}
@@ -299,7 +300,8 @@ var (
 	cancelchan = make(chan os.Signal, 10)
 )
 
-func main2(tools mllm.Tools, nowFlag, smoketest bool) error {
+func main2(nowFlag, smoketest bool) error {
+	tools := loadTools() // scan toolbox dir
 	ocfg := orchard.New()
 	ocfg.E.Options.StreamOptions = map[string]any{"include_usage": true}
 	ocfg.UserName = global.Username
@@ -402,12 +404,8 @@ func main2(tools mllm.Tools, nowFlag, smoketest bool) error {
 	for k, v := range orchard.Custom.PostToolHookCommands {
 		fmt.Printf("post-tool-hook %q => %s\n", k, v)
 	}
-	if len(tools) != len(toolnames) {
+	if len(tools) > len(toolnames) {
 		slog.Error("weird", "n", len(tools), "n2", len(toolnames))
-		return ErrConfig
-	}
-	if len(tools) == 0 {
-		println("no tools found")
 		return ErrConfig
 	}
 	fmt.Println()
@@ -486,7 +484,7 @@ func main2(tools mllm.Tools, nowFlag, smoketest bool) error {
 		fmt.Println("To proceed, press ENTER to open the chat interface.")
 		_, _ = os.Stdin.Read([]byte{0})
 	}
-	signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
+	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if _, err := p.Run(); err != nil {
 		return fmt.Errorf("%w", err)
 	}

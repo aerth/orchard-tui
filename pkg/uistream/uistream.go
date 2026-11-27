@@ -56,7 +56,7 @@ func NewPending(from string, threadID uuid.UUID) *PendingStreamTUI {
 // NonText for tool runner outputs (Hook for [orchard.Config])
 func (p *PendingStreamTUI) NonText(x mllm.Message) error {
 	newmsg := x.ToThreadMessage(p.From, p.Thread)
-	slog.Info("NonText", "m", newmsg)
+	slog.Info("NonText", "tool_name", newmsg.ToolName, "content_size", len(x.Content), "tokens_pre", p.post.Top().Usage)
 	p.post = append(p.post, *newmsg)
 	go SendFunc(NewAppendMessage(*newmsg)) // block
 	return nil
@@ -97,24 +97,35 @@ func (p *PendingStreamTUI) StreamHandler(cr mllm.ChatResponse) error {
 		return stackerr.Errorf("PendingStreamTUI.cur is nil, did you forget PreText?")
 	}
 	if cr.Object != "chat.completion.chunk" {
-		slog.Warn("got type", "o", cr.Object)
+		slog.Warn("got type", "o", cr.Object) // TODO: investigate what objects
 	}
 	if err := p.cr.Handler(cr); err != nil {
 		go SendFunc(stackerr.Errorf("cr.Handler %w %#v", err, cr))
 		return stackerr.Errorf("%w", err)
 	}
-	p.cur.Message = p.cr.Message // since p.cur is a different..
-	if p.cr.Done || time.Since(lastsent) > Refresh {
+	if !p.cr.Message.IsEmpty() {
+		p.cur.Message = p.cr.Message // since p.cur is a different..
+	}
+	if cr.Usage != nil {
+		p.cur.Usage = cr.Usage
+	}
+	if cr.Timings != nil {
+		p.cur.Timings = cr.Timings
+	}
+	go znotify(p.cr, *p.cur)
+	return nil
+}
+
+func znotify(cr mllm.ChatResponse, cur mllm.ChatMessage) {
+	if cr.Done || time.Since(lastsent) > Refresh {
 		lastsent = time.Now()
-		if p.cur.IsBlank() && cr.Usage == nil && len(cr.Message.PendingToolCalls) == 0 {
-			slog.Warn("sending blank", "x", cr, "p", p.cr)
+		if cur.IsBlank() && cr.Usage == nil && len(cur.PendingToolCalls) == 0 {
+			slog.Warn("sending blank", "x", cr, "p", cr)
 		}
-		// TODO: other
-		x := *p.cur
+		x := cur
 		if cr.Usage != nil {
 			x.Usage = cr.Usage
 		}
-		go SendFunc(Frag{M: x, Done: p.cr.Done, ID: p.cur.MessageID})
+		go SendFunc(Frag{M: x, Done: cr.Done, ID: cur.MessageID})
 	}
-	return nil
 }

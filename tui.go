@@ -31,7 +31,7 @@ var _ = programOptions
 // View see [model.Update] [model.Init]
 func (m model) View() tea.View {
 	m.viewport.FillHeight = false
-	m.viewport.SoftWrap = !rendering.IsRaw()
+	m.viewport.SoftWrap = true
 	viewportView := m.viewport.View()
 	//slog.Info("viewport", "size", len(viewportView))
 	var v tea.View
@@ -66,7 +66,6 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	ta.Prompt = "┃ "
 	ta.CharLimit = 28000
 
-	ta.SetWidth(30)
 	ta.MinHeight = 2
 	ta.DynamicHeight = true
 
@@ -76,11 +75,11 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	ta.SetStyles(s)
 
 	ta.ShowLineNumbers = true
+	ta.SetWidth(120)
 
 	vp := viewport.New(viewport.WithWidth(30), viewport.WithHeight(10))
 	vp.KeyMap.Left.SetEnabled(false)
 	vp.KeyMap.Right.SetEnabled(false)
-	vp.SoftWrap = false
 
 	ta.KeyMap.InsertNewline.SetEnabled(false)
 
@@ -233,6 +232,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.M.Usage != nil {
 			slog.Info("found a usage in ui frag", "u", msg.M.Usage, "was_nil", m.convo[at].Usage != nil)
 			m.convo[at].Usage = msg.M.Usage
+		}
+		if msg.M.Timings != nil {
+			m.convo[at].Timings = msg.M.Timings
 		}
 		m.convo[at].CreatedAt = time.Now()
 
