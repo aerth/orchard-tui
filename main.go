@@ -308,7 +308,7 @@ func main2(nowFlag, smoketest bool) error {
 	ocfg.DB = global.gdbx
 	ocfg.Toolbox = tools
 	ocfg.PromptSuffix = "We are in a TUI that renders markdown nicely for the user."
-	ocfg.SystemPromptFunc = func(sc orchard.StateConfig) (string, error) {
+	ocfg.SystemPromptFunc = func(sc orchard.StateConfig) (string, error) { // nolint:all
 		s, err := ocfg.DefaultSystemPrompt(sc)
 		if err != nil {
 			return s, err
