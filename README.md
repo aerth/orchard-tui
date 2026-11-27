@@ -46,9 +46,13 @@ To require confirmation on a certain tool, run with `--require-confirm [name]`. 
 
 ### Configuration 
 
-Instead of always using flags and export env to run `orchard-tui`, consider a `~/.config/orchard/env` file.
+Consider creating a `~/.config/orchard/env` file, which is loaded if it exists (unless `-e none` command line).
 
-In `~/.config/orchard/env` (or use `-e /path/to/other/env-file`):
+Currently, the host and model are not easily changed at runtime. In the future, we can consider secret storage for API keys and a list of provider/model combos to easily switch between messages. Until then, with sqlite database, restarting the program resumes the conversation fully.
+
+The orchard env file does not override variables that are already set..
+
+Can use `-e none` or `-e /path/to/other/env-file` to **not** use the default location.
 
 ```bash
 # env config for orchard (https://github.com/aerth/orchard)
@@ -107,7 +111,10 @@ orchard-tui
 
 ## Persistence (conversation history)
 
-When using a database for persistent conversations, we use `$PWD` as thread ID (as if thread flag was `orchard-tui -thread $PWD`) to automatically create a "thread ID" for each project directory. To specify the conversation thread ID, use the `-thread` flag. If thread argument is not a UUID, then it is hashed. This allows for words such as `-thread foo` to make it easy to use new threadID.
+When using a database for persistent conversations, we use `$PWD` as thread ID (as if thread flag was `orchard-tui -thread $PWD`) to automatically create a "thread ID" for each project directory. To specify the conversation thread ID, use the `-thread` flag. If thread argument is not a UUID, then it is hashed. This allows for words such as `-thread foo` to make it easy to generate new deterministic thread ID.
+
+From the command-line you can `--delete-thread confirm` to delete the thread from the database. 
+In the chat, you can `/clear` for the same.
 
 Images are not persisted to database.
 
@@ -119,7 +126,7 @@ See `/tmp/orchard.json.log` and run with `-v` for more logs.
 
 This program reads ORCHARD_TOOLS env to create a dynamic toolbox.
 
-When used, this *adds* to the default tools (`run_bash`). To use **only** the toolboxes _without_ the builtin bash tool, add `--no-bash` flag when opening orchard-tui.
+When used, this *adds* to the default tools (`run_bash`). To use **only** the toolboxes _without_ the builtin bash tool, add `--no-bash` flag when opening orchard-tui, or whitelist tools using `-tool` flag.
 
 For a nice starter pack of tools to use, try [orchard-tools](https://github.com/aerth/orchard-tools) toolbox.
 

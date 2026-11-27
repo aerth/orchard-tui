@@ -16,7 +16,7 @@ type (
 	UnBlur              struct{}
 )
 
-// startGen prepares the request for a new orchard run
+// startGen prepares the request for a new orchard run (for exmaple, convo -> assistant,call,tool,assistant)
 func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessages, pending *uistream.PendingStreamTUI) {
 	defer func() {
 		go global.SendFunc(UnBlur{})

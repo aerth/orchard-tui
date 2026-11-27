@@ -14,7 +14,7 @@ If this is not the right repo, but we need a function that does not exist, encap
 
 If the feature is related to the chat interface, or the long-form interactive chat session, this is the right repo.
 
-
+## Navigating 
 
 All rendering-markdown message-to-text related code is in ./pkg/tuilite and ./pkg/rendering/
 There is not much, but all AI-agentic-tool related code is in ./main.go
@@ -32,3 +32,4 @@ The Agentic Loop, Tool Runner implementation, and other orchestration-related co
 
 leverage go 1.23+ features by utilizing the iter package for standard iterators and the enhanced slices and maps packages for optimized, high-performance collection manipulations. prioritize idiomatic, modern go practices that replace manual loops with these built-in utilities to ensure clean and efficient code.
 
+in documentation, types can be referenced by placing in brackets such as `[Foo.Bar]` `[foo.Foo.Bar]` so the user can easily jump around with `gd` in vim.
