@@ -34,7 +34,7 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 		}
 		if slices.Contains(approvals.needsApprovals, name) {
 			req := createRequest("Tool run: " + name)
-			go global.SendFunc(fmt.Sprintf("You must `/approve` or `/deny` the request to run %q tool:\n%s", name, req.UUID.String()))
+			go global.SendFunc(fmt.Sprintf("You must `/approve` or `/deny` the request to run %q tool:\n%s", name, req.UUID))
 		waiting:
 			for !isResolved(req.UUID) {
 				select {
@@ -45,7 +45,8 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 					if isResolved(req.UUID) {
 						break waiting
 					}
-					slog.Warn("waiting for approval or disapproval", "id", req.UUID.String())
+					id := req.UUID
+					slog.Warn("waiting for approval or disapproval", "id", id.String())
 				}
 			}
 			if !getResolved(req.UUID).Approved {
