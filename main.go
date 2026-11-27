@@ -199,6 +199,7 @@ func main() {
 	orchard.ExtendedFlags()
 	Flags(&dbfile, &smoketest)
 	flag.Parse() // orchard flags might change dir
+	withFps()
 	loadEnv()
 	start(dbfile, nowflag, smoketest)
 }

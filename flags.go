@@ -15,6 +15,12 @@ import (
 	"github.com/aerth/orchard/pkg/builtintools"
 )
 
+var uifps = 30
+
+func withFps() {
+	programOptions = append(programOptions, tea.WithFPS(uifps))
+}
+
 // Flags for TUI/Session see [global] see [mllm.Flags] see [orchard.Flags]
 func Flags(dbfile *string, smoketest *bool) {
 	flag.StringVar(&global.envFile, "e", global.envFile, "use a different env file (or 'none') instead of ~/.config/orchard/env")
@@ -28,15 +34,15 @@ func Flags(dbfile *string, smoketest *bool) {
 		return nil
 	})
 	mllm.DefaultFrom = "Orchard"
-	flag.Func("ui-fps", "max frames per second (UI) see also ui-stream", func(s string) error {
+	flag.Func("ui-fps", fmt.Sprintf("max frames per second (UI) see also ui-stream (default %d)", uifps), func(s string) error {
 		n, err := strconv.Atoi(s)
 		if err != nil {
 			return err
 		}
 		if n < 0 || n > 240 {
-			return fmt.Errorf("pick 1-240 (probably 60)")
+			return fmt.Errorf("pick 1-240 (probably 30, 10, 60)")
 		}
-		programOptions = append(programOptions, tea.WithFPS(n))
+		uifps = n
 		return nil
 	})
 	flag.Func("ui-stream", "frames per second (STREAM)", func(s string) error {
