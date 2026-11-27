@@ -51,7 +51,7 @@ func Flags(dbfile *string, smoketest *bool) {
 		return nil
 	})
 	flag.StringVar(&mllm.DefaultFrom, "bot-name", mllm.DefaultFrom, "bot name used in some places")
-	flag.StringVar(&global.Config.UserName, "user-name", global.Config.UserName, "user name used in some places")
+	flag.StringVar(&global.Username, "user-name", global.Username, "user name used in some places")
 	flag.BoolFunc("no-bash", "remove bash tool, only use toolboxes", func(s string) error {
 		orchard.AllTools = nil
 		return nil
