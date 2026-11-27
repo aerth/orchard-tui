@@ -26,7 +26,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1'
+          go-version: stable
 
       - name: Build
         run: |
@@ -49,7 +49,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository }}:latest
-            ${{ env.REGISTRY }}/${{ github.repository }}:$(git rev-parse --short HEAD)
+            ${{ env.REGISTRY }}/${{ github.repository }}:${{ github.sha }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
