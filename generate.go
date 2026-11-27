@@ -11,24 +11,27 @@ import (
 )
 
 // SystemMessageUpdate sent to UI thread for page4
-type SystemMessageUpdate string
+type (
+	SystemMessageUpdate string
+	UnBlur              struct{}
+)
 
 // startGen prepares the request for a new orchard run
 func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessages, pending *uistream.PendingStreamTUI) {
-	slog.Info("Starting gen", "lenTop", len(actualconvo.Top().Content), "top", actualconvo.Top().Content)
-
+	defer func() {
+		go global.SendFunc(UnBlur{})
+	}()
 	global.cancelGen(fmt.Errorf("startGen cancelled previous")) // one gen at a time
 	if len(actualconvo) == 0 || actualconvo[0].Role == "" {
 		slog.Error("cant stream empty convo", "size", len(actualconvo), "messages", actualconvo)
-		global.SendFunc(fmt.Errorf("cant stream empty convo, size=%d", len(actualconvo)))
+		go global.SendFunc(fmt.Errorf("cant stream empty convo, size=%d", len(actualconvo)))
 		return
 	}
 	ctx, global.cancelGen = context.WithCancelCause(ctx)
-	slog.Info("starting", "size_convo", len(actualconvo), "top", actualconvo.Top().Message, "db", e.DB != nil)
-
 	// create row for the new user message
 	if e.DB != nil {
 		if err := e.DB.Create(ctx, &actualconvo[len(actualconvo)-1]); err != nil {
+			slog.Error("create db row", "err", err)
 			go global.SendFunc(err)
 			return
 		}
@@ -42,7 +45,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 			return err
 		}
 		if cr.Done {
-			global.SendFunc(collector)
+			go global.SendFunc(collector)
 			collector = mllm.ChatResponse{}
 		}
 		return nil
@@ -55,7 +58,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 	ctx2 := ctx
 	ctx2 = mllm.WithClient(ctx2, e.E)
 	ctx2 = orchard.WithConfig(ctx2, e)
-	err := orchard.CreateConvo(ctx2, e, actualconvo)
+	err := e.Run(ctx2, actualconvo)
 	if err != nil {
 		slog.Error("error streaming", "err", err)
 		go global.SendFunc(err)
