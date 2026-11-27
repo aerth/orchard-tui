@@ -62,6 +62,30 @@ LLM_THINK=low
 #ORCHARD_DB=~/.local/state/orchard/orchard.db
 ```
 
+You can drop this snippet into ~/.config/orchard/env for reference:
+
+```bash
+## orchard paths (disabled if omitted)
+#ORCHARD_DB=~/.local/state/orchard/orchard.db
+#ORCHARD_TOOLS=~/src/otools
+## llama.cpp
+#LLM_HOST=http://127.0.0.1:9931 
+#LLM_API_KEY=foo
+## ollama
+#LLM_HOST=http://127.0.0.1:11434
+## nvidia example
+#LLM_HOST=https://integrate.api.nvidia.com 
+#LLM_API_KEY=foo
+#LLM_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
+#LLM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
+#LLM_MODEL=nvidia/nemotron-3.5-bolt-e4b 
+## openai example
+#LLM_HOST=https://api.openai.com/v1/chat/completions
+#LLM_API_KEY=foo
+#LLM_MODEL=gpt-6-luna
+#LLM_MODEL=gpt-6-sol
+```
+
 ### llama.cpp example
 
 ```bash
