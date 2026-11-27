@@ -24,6 +24,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/visions"
+	uv "github.com/charmbracelet/ultraviolet"
 )
 
 var _ = programOptions
@@ -128,12 +129,21 @@ func (m model) Init() tea.Cmd {
 
 // Update see [model.View] and [model.Init]
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	slog.Debug("received event", "ev", msg)
+	t1 := time.Now()
+	defer func() {
+		if d := time.Since(t1); d > time.Second/2 {
+			slog.Warn("slow render", "d", d.String())
+		}
+	}()
 	switch msg := msg.(type) {
 	default:
 		typ := fmt.Sprintf("%T", msg)
 		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") {
 			slog.Error(fmt.Sprintf("unknown packet %s %#v", typ, msg))
 		}
+	case uv.PrimaryDeviceAttributesEvent:
+	//	slog.Debug("received attributes", "event", msg)
 	case UnBlur:
 		m.textarea.Focus()
 		m.textarea.Placeholder = pl1
@@ -403,6 +413,7 @@ func (m *model) withAnyAux(v any) model {
 	latest := mllm.Message{}.ToThreadMessage("", m.threadID)
 	latest.Aux = v
 	m.convo = append(m.convo, *latest)
+	m.messages = append(m.messages, "")
 	m.renderConvo(false)
 	m.viewport.GotoBottom()
 	return *m
@@ -412,9 +423,9 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 	return v.IsEmpty()
 }
 
-func (m *model) printstack() {
-	m.WithTextMessage(string(debug.Stack()))
-}
+//func (m *model) printstack() {
+//	m.WithTextMessage(string(debug.Stack()))
+//}
 
 func (m *model) renderConvo(full bool) {
 	full = full || len(m.messages) != len(m.convo)
@@ -431,10 +442,8 @@ func (m *model) renderConvo(full bool) {
 		// replace fully
 		m.messages = rendering.RenderConvoSlice(m.convo, rfn)
 	} else {
-		// len matches, replace latest only
-		l := len(m.messages) - 1
-		a := rendering.RenderConvoSlice(m.convo[l:], rfn)
-		copy(m.messages[l:], a[:])
+		l := len(m.messages)
+		m.messages[l-1] = rfn(m.convo[l-1])
 	}
 	// post render
 	if false {
@@ -457,6 +466,9 @@ func (m *model) gotoPage1() {
 
 // syncpage full re-render
 func (m *model) syncpage() {
+	if m.page == 0 {
+		m.page = 1
+	}
 	switch m.page {
 	case 1:
 		m.textarea.Focus()
@@ -471,14 +483,16 @@ func (m *model) syncpage() {
 		m.textarea.Blur()
 		m.gotoPage4()
 	}
+	m.viewport.Update(struct{}{})
 }
 
 func (m *model) gotoPage2() {
 	js := string(ncode.JSONIndent(m.mostRecentRequest))
 	md := "```json\n" + js + "\n```\n"
 	md += fmt.Sprintf("\n(%d messages)\n", len(m.mostRecentRequest.Messages))
-	md += fmt.Sprintf("\n(%d tokens)\n", m.mostRecentResponse.Stats.TotalTokens)
-
+	if m.mostRecentResponse.Usage != nil {
+		md += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentResponse.Usage.TotalTokens)
+	}
 	r, err := rendering.Render(md, tuilite.StyleB)
 	if err != nil {
 		slog.Error("rend", "err", err)
@@ -495,7 +509,9 @@ func (m *model) gotoPage3() {
 	js := string(ncode.JSONIndent(m.mostRecentResponse))
 	md := "```json\n" + js + "\n```\n"
 	md += fmt.Sprintf("\n(%d chars)\n", len(m.mostRecentResponse.Message.Content))
-	md += fmt.Sprintf("\n(%d tokens)\n", m.mostRecentResponse.Stats.TotalTokens)
+	if m.mostRecentResponse.Usage != nil {
+		md += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentResponse.Usage.TotalTokens)
+	}
 
 	r, err := rendering.Render(md, tuilite.StyleB)
 	if err != nil {
