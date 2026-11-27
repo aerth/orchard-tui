@@ -44,9 +44,9 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		if err := collector.Handler(cr); err != nil {
 			return err
 		}
-		if cr.Done {
+		if collector.Done || collector.Usage != nil {
 			go global.SendFunc(collector)
-			collector = mllm.ChatResponse{}
+			//		collector = mllm.ChatResponse{}
 		}
 		return nil
 	})
