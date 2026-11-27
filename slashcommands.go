@@ -195,11 +195,11 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			post, isMinus := strings.CutPrefix(args[1], "-")
 			if isMinus {
 				args[1] = post
-				m.ocfg.StateConfig.SkillNames = slices.DeleteFunc(m.ocfg.StateConfig.SkillNames, func(v string) bool {
+				m.ocfg.SkillNames = slices.DeleteFunc(m.ocfg.SkillNames, func(v string) bool {
 					return v == args[1]
 				})
 			} else {
-				m.ocfg.StateConfig.SkillNames = append(m.ocfg.StateConfig.SkillNames, args[1])
+				m.ocfg.SkillNames = append(m.ocfg.SkillNames, args[1])
 			}
 		}
 		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
@@ -229,6 +229,10 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		m.messages = nil
 		m.startAt = 0
 		m.renderConvo(true)
+		if m.ocfg.DB != nil {
+			// TODO: log etc
+			_, _ = m.ocfg.DB.Where("thread = ?", m.threadID).Delete(context.TODO())
+		}
 		return m, nil
 
 	case "list_jobs":
@@ -277,5 +281,4 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	}
-	return *m, nil
 }
