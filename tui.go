@@ -24,7 +24,6 @@ import (
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/visions"
-	uv "github.com/charmbracelet/ultraviolet"
 )
 
 var _ = programOptions
@@ -139,11 +138,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	default:
 		typ := fmt.Sprintf("%T", msg)
-		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") {
+		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") && !strings.HasPrefix(typ, "uv.") {
 			slog.Error(fmt.Sprintf("unknown packet %s %#v", typ, msg))
 		}
-	case uv.PrimaryDeviceAttributesEvent:
-	//	slog.Debug("received attributes", "event", msg)
 	case UnBlur:
 		m.textarea.Focus()
 		m.textarea.Placeholder = pl1
