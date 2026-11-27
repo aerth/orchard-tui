@@ -199,16 +199,6 @@ func FormatMessageRaw(cm mllm.ChatMessage) string {
 			buf.WriteString("\n```\n")
 		}
 	}
-	/*
-		if len(cm.ToolCalls) == 0 {
-			return buf.String()
-		}
-		buf.WriteString("\n---\n")
-		for i := range cm.ToolCalls {
-			buf.WriteString("tool call:\n```json\n")
-			buf.WriteString(string(cm.ToolCalls[i])) // is js, no newline
-			buf.WriteString("\n```\n---\n")
-		}*/
 	if !mllm.HideUsageStats {
 		if cm.Usage != nil && cm.Timings != nil {
 			buf.WriteString("\n")
