@@ -44,6 +44,9 @@ func getTestImage(t *testing.T) (imageb []byte) {
 }
 
 func TestVisionAttach(t *testing.T) {
+	if x := mllm.Default(); x.ValidateConfig(false) != nil {
+		t.SkipNow()
+	}
 	imageb := getTestImage(t)
 	msg := mllm.Message{
 		Role:    "user",
@@ -62,6 +65,9 @@ func TestVisionAttach(t *testing.T) {
 }
 
 func TestVisionReply(t *testing.T) {
+	if x := mllm.Default(); x.ValidateConfig(false) != nil {
+		t.SkipNow()
+	}
 	imageb := getTestImage(t)
 	msg := mllm.Message{
 		Role:    "user",
@@ -94,6 +100,9 @@ func TestVisionReply(t *testing.T) {
 }
 
 func TestVisionJSON(t *testing.T) {
+	if x := mllm.Default(); x.ValidateConfig(false) != nil {
+		t.SkipNow()
+	}
 	imageb := getTestImage(t)
 	msg := mllm.Message{
 		Role:    "user",
