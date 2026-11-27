@@ -26,16 +26,19 @@ import (
 	"github.com/aerth/orchard/pkg/visions"
 )
 
+var _ = programOptions
+
 // View see [model.Update] [model.Init]
 func (m model) View() tea.View {
 	m.viewport.FillHeight = false
+	m.viewport.SoftWrap = !rendering.IsRaw()
 	viewportView := m.viewport.View()
 	//slog.Info("viewport", "size", len(viewportView))
 	var v tea.View
 	switch m.page {
-	case 2:
-		v.Content = viewportView
 	default:
+		v.Content = viewportView + "\n Page:" + pages[m.page] + " - Press ctrl+1 to return to chat"
+	case 0, 1:
 		v.Content = viewportView + "\n" + m.textarea.View()
 	}
 	c := m.textarea.Cursor()
@@ -49,9 +52,14 @@ func (m model) View() tea.View {
 	return v
 }
 
+const (
+	pl1 = "Send a message. Press Ctrl+Q to quit. Shift+Tab to toggle markdown."
+	pl2 = "Waiting for agent... Press Ctrl+C to halt this run."
+)
+
 func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	ta := textarea.New()
-	ta.Placeholder = "Send a message. Press Ctrl+Q to quit. Shift+Tab to toggle markdown."
+	ta.Placeholder = pl1
 	ta.SetVirtualCursor(false)
 	ta.Focus() // activate input textarea
 
@@ -59,7 +67,7 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	ta.CharLimit = 28000
 
 	ta.SetWidth(30)
-	ta.MinHeight = 3
+	ta.MinHeight = 2
 	ta.DynamicHeight = true
 
 	// Remove cursor line styling
@@ -126,6 +134,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") {
 			slog.Error(fmt.Sprintf("unknown packet %s %#v", typ, msg))
 		}
+	case UnBlur:
+		m.textarea.Focus()
+		m.textarea.Placeholder = pl1
+		m.Update(struct{}{})
+		return m, nil
 	case SystemMessageUpdate:
 		m.mostRecentSystemPrompt = string(msg)
 		return m, nil
@@ -193,15 +206,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.renderConvo(false)
 		return m, nil
 	case uistream.Frag: // incoming assistant stream, fast
-		if msg.M.IsBlank() {
-			if msg.Usage != nil {
-				return m.printf("```json\n%s\n```\n", ncode.JSONString(msg.Usage)), nil
-			} else {
-				slog.Error("got empty frag", "m", msg)
-			}
+		if msg.M.IsBlank() && msg.M.Usage == nil {
+			slog.Error("got empty frag", "fragment", msg)
 			return m, nil
-			//		} else if !msg.Done {
-			//			slog.Info("got frag ", "atID", msg.ID, "finished", msg.Done, "size", len(m.convo), "content", msg.M.Content, "toolcalls", len(msg.M.ToolCalls))
 		}
 		//l := len(m.convo)
 		at := m.convo.IndexOf(msg.ID)
@@ -209,8 +216,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			slog.Error("frag convo", "convo", len(m.convo), "at", at, "want", msg.ID, "top", m.convo.Top().MessageID)
 			return m, nil
 		}
-		m.convo[at] = msg.M //m.convo[at].Add(msg.M)
+		if msg.M.Usage != nil {
+			slog.Info("found a usage in ui frag", "u", msg.M.Usage, "was_nil", m.convo[at].Usage != nil)
+			m.convo[at].Usage = msg.M.Usage
+		}
 		m.convo[at].CreatedAt = time.Now()
+
+		if m.convo[at].IsBlank() || !msg.M.IsBlank() {
+			m.convo[at] = msg.M //m.convo[at].Add(msg.M)
+		}
 		m.renderConvo(false)
 		if m.Stickybottom {
 			m.viewport.GotoBottom()
@@ -280,6 +294,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			slog.Info("enter", "size_convo", len(m.convo), "top", m.convo.Top().Aux)
 			if !m.textarea.Focused() { // home page
 				m.textarea.Focus()
+				m.textarea.Placeholder = pl1
 				slog.Info("wasnt focused")
 				return m, nil
 			}
@@ -293,7 +308,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.SlashCommandHandler(val)
 			}
 			m.textarea.Reset()
-			slog.Info("enter1", "size_convo", len(m.convo), "top", m.convo.Top().Aux)
 			usermsg := mllm.Message{Role: "user", Content: val}.
 				ToThreadMessage(m.userName, m.threadID)
 			if err := visions.AttachImages(val, &usermsg.Message); err != nil {
@@ -305,13 +319,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.pendingAttachImages = nil
 			}
-			slog.Info("enter2", "size_convo", len(m.convo), "top", m.convo.Top().Aux)
 			m.convo = append(m.convo, *usermsg)
+			m.messages = append(m.messages, "")
 			m.renderConvo(false)
 			if m.Stickybottom {
 				m.viewport.GotoBottom()
 			}
-			slog.Info("enter3", "size_convo", len(m.convo), "top", m.convo.Top().Aux)
+			m.textarea.Placeholder = pl2
+			m.textarea.Blur()
 			{
 				go startGen(context.TODO(), m.ocfg,
 					slices.DeleteFunc(slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
@@ -324,10 +339,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			if s := msg.String(); strings.Count(s, "+") != 0 {
 				slog.Info("weird button", "m", msg.String())
-			}
-			if !m.textarea.Focused() { // home page
-				m.textarea.Focus()
-				return m, nil
 			}
 			// Send all other keypresses to the textarea.
 			var cmd tea.Cmd
@@ -373,6 +384,7 @@ var pages = []string{
 	1: "chat",
 	2: "recent request",
 	3: "recent response",
+	4: "recent sticky system prompt",
 }
 
 func (m *model) WithError(v error) model {
@@ -411,6 +423,7 @@ func (m *model) renderConvo(full bool) {
 	}
 	if len(m.convo) == 0 {
 		m.messages = nil
+		m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(strings.Join(m.messages, "\n")))
 		return
 	}
 	rfn := rendering.DefaultFormatterSwitch
@@ -424,7 +437,14 @@ func (m *model) renderConvo(full bool) {
 		copy(m.messages[l:], a[:])
 	}
 	// post render
-	m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(strings.Join(m.messages, "\n")))
+	if false {
+		m.viewport.SetContent(
+			lipgloss.NewStyle().Width(m.viewport.Width()).
+				Render(strings.Join(m.messages, "\n")))
+	} else {
+		m.viewport.SetContent(
+			strings.Join(m.messages, "\n"))
+	}
 }
 
 // gotoPage1 full re-render
@@ -439,12 +459,16 @@ func (m *model) gotoPage1() {
 func (m *model) syncpage() {
 	switch m.page {
 	case 1:
+		m.textarea.Focus()
 		m.gotoPage1()
 	case 2:
+		m.textarea.Blur()
 		m.gotoPage2()
 	case 3:
+		m.textarea.Blur()
 		m.gotoPage3()
 	case 4:
+		m.textarea.Blur()
 		m.gotoPage4()
 	}
 }
