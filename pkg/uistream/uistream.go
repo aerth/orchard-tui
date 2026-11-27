@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	Refresh  = time.Second / 4
+	Refresh  = time.Second / 3
 	SendFunc = func(any) {
 		println("FATAL: uistream.SendFunc not configured")
 	}
