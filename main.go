@@ -193,11 +193,11 @@ func main() {
 	sloglvl.Set(slog.LevelDebug)
 	var dbfile string
 	var smoketest bool
-	var nowflag bool = os.Getenv("ORCHARD_NOW") == "1"
 	if err := orchardyml.Load(); err != nil {
 		println(err.Error())
 		os.Exit(1)
 	}
+	var nowflag bool = os.Getenv("ORCHARD_NOW") == "1"
 	flag.BoolVar(&nowflag, "now", nowflag, "dont perform startup check")
 	log.SetFlags(0)
 	mllm.Flags()
