@@ -1,0 +1,99 @@
+package rendering
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"unicode"
+
+	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/mostly/ncode"
+)
+
+type v1 struct{}
+
+// FormatMessageRaw formats a ChatMessage into raw markdown text
+func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
+	if cm.Aux != nil {
+		return formatAux(cm.Aux)
+	}
+	if cm.IsEmpty() {
+		if len(cm.PendingToolCalls) != 0 {
+			bb := ncode.TwistAny(cm.PendingToolCalls.Combined().ToJSON(), func(v json.RawMessage) []byte {
+				return v
+			})
+			return "PENDING TOOL CALLS: " + string(bytes.Join(bb, []byte("\n")))
+		}
+		return fmt.Sprintf("[empty message] %s", ncode.JSONString(cm))
+	}
+	if cm.Role == "tool" && HideToolOut {
+		return ""
+	}
+	if cm.Role == "tool" && mllm.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.TruncateLogToolOutChars {
+		cm.Content = cm.Content[:mllm.TruncateLogToolOutChars]
+	}
+
+	if cm.Role != "" && cm.Role != "assistant" {
+		role := []rune(cm.Role)
+		role[0] = unicode.ToTitle(role[0])
+		if cm.From != "" {
+			role = []rune(fmt.Sprintf("%s (%s)", string(role), cm.From))
+		}
+		return fmt.Sprintf("%s: %s",
+			string(role), strings.TrimSpace(cm.Content))
+	}
+	if cm.Role == "" {
+		cm.Role = "???"
+	}
+	if strings.TrimSpace(cm.Content) == "" && cm.Reasoning == "" && len(cm.ToolCalls) == 0 {
+		cm.Content = "[pending]"
+	}
+	var buf strings.Builder
+
+	buf.WriteString(cm.From)
+	buf.WriteString(": ")
+
+	//mllm.HideThink = true // TODO actual hide think here
+	// old: think, content, tools
+	//_ = mllm.NewHandlerOut(&buf, "", "").HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
+
+	// new: do it here
+	if !mllm.HideThink && cm.Reasoning != "" {
+		buf.WriteString("\n")
+		buf.WriteString(italicMarkdown(cm.Reasoning))
+		buf.WriteString("\n")
+	}
+	if cm.Content != "" {
+		buf.WriteString(cm.Content)
+	}
+	if !mllm.HideToolCalls {
+		for _, v := range cm.ToolCalls {
+			buf.WriteString("\ntool call\n```json\n")
+			//	_ = mllm.ToolWriter(&buf, v)
+			var call mllm.Call[json.RawMessage]
+			_ = json.Unmarshal(v, &call)
+			_ = json.NewEncoder(&buf).Encode(call.Function)
+			buf.WriteString("\n```\n")
+		}
+	}
+	if !mllm.HideUsageStats {
+		if cm.Usage != nil && cm.Timings != nil {
+			buf.WriteString("\n")
+			buf.WriteString(indent(italicMarkdown(mllm.NewStats(*cm.Usage, *cm.Timings).SummaryString()), 2))
+			if cm.Usage.TotalTokens != nil {
+				fmt.Fprintf(&buf, "  *total count:          %d tokens*\n", *cm.Usage.TotalTokens)
+			}
+			buf.WriteString("\n---\n")
+		} else if cm.Usage != nil {
+			buf.WriteString("\n```json\n")
+			buf.WriteString(ncode.JSONString(cm.Usage))
+			buf.WriteString("\n```\n")
+		} else if cm.Timings != nil {
+			buf.WriteString("\n```json\n")
+			buf.WriteString(ncode.JSONString(cm.Timings))
+			buf.WriteString("\n```\n")
+		}
+	}
+	return strings.TrimSpace(buf.String())
+}

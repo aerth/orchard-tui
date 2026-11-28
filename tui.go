@@ -186,7 +186,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		m.WithTextMessage("The conversation has been compressed.")
 		m.startAt = len(m.convo)
 		m.convo = append(m.convo, mllm.ChatMessages(newconvo)...)
-		r := rendering.RenderConvoSlice(mllm.ChatMessages(newconvo), rendering.DefaultFormatterSwitch)
+		r := rendering.RenderConvoSlice(mllm.ChatMessages(newconvo), rendering.FormatMessage)
 		m.messages = append(m.messages, r...)
 		m.WithTextMessage("Compressed.")
 		m.renderConvo(false)
@@ -472,22 +472,24 @@ func (m *model) renderConvo(full bool) {
 		}
 		slog.Info("time3", "t3", time.Since(t3).String())
 	}()
-	full = full || len(m.messages) != len(m.convo)
-	if len(m.convo) != len(m.messages) {
+	if d := len(m.convo) - len(m.messages); d != 0 {
+		full = true
 		slog.Warn("not equ", "c", len(m.convo), "m", len(m.messages), "stack", stackerr.GetFuncCallerInfo().String())
+
+		a := make([]string, d)
+		m.messages = append(m.messages, a...)
 	}
 	if len(m.convo) == 0 {
 		m.messages = nil
 		m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(strings.Join(m.messages, "\n")))
 		return
 	}
-	rfn := rendering.DefaultFormatterSwitch
 	if full {
 		// replace fully
-		m.messages = rendering.RenderConvoSlice(m.convo, rfn)
+		rendering.RenderSlicePair(m.convo, m.messages, nil)
 	} else {
-		l := len(m.messages)
-		m.messages[l-1] = rfn(m.convo[l-1])
+		l := len(m.convo)
+		rendering.RenderSlicePair(m.convo[l-1:], m.messages[l-1:], nil)
 	}
 	t3 = time.Now()
 	// post render

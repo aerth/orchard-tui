@@ -209,7 +209,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		m.startAt = len(m.convo)
 		m.convo = append(m.convo, convo...)
-		m.messages = append(m.messages, rendering.RenderConvoSlice(convo, rendering.DefaultFormatterSwitch)...)
+		m.messages = append(m.messages, rendering.RenderConvoSlice(convo, rendering.FormatMessage)...)
 		m.renderConvo(true)
 		return m.WithTextMessage("Compacted"), nil
 	case "role": // used in [startGen]

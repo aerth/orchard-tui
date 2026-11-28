@@ -2,17 +2,13 @@
 package rendering
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
-	"unicode"
 	"uuid"
 
 	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/mllm"
-	"github.com/aerth/mostly/ncode"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 )
 
@@ -47,15 +43,22 @@ func UpdateWidth(n int) {
 }
 
 // RenderConvoSlice returns a string slice the size of convo
+//
+// Deprecated: use [RenderSlicePair]
 func RenderConvoSlice(convo mllm.ChatMessages, fn FormatterFunc) []string {
-	if fn == nil {
-		fn = FormatMessageRaw
-	}
 	s := make([]string, len(convo))
-	for i := range convo {
-		s[i] = fn(convo[i])
-	}
+	RenderSlicePair(convo, s, fn)
 	return s
+}
+
+// RenderSlicePair in place, fn may be nil for default switch
+func RenderSlicePair(convo mllm.ChatMessages, markdown []string, fn FormatterFunc) {
+	if fn == nil {
+		fn = FormatMessage
+	}
+	for i := range convo {
+		markdown[i] = fn(convo[i])
+	}
 }
 
 // mdrend is replaced with resize events and toggle-render shift+tab
@@ -70,20 +73,10 @@ func SetMdRend(width int) *tuilite.MarkdownRenderer {
 	return mdrend
 }
 
-type (
-	FormatterFuncSwitch = func(m mllm.ChatMessage) string
-	FormatterFunc       = func(m mllm.ChatMessage) string
-)
-
-func DefaultFormatterSwitch(m mllm.ChatMessage) string {
-	if mdrend == nil {
-		return FormatMessageRaw(m)
-	}
-	return FormatMessage(m)
-}
+type FormatterFunc = func(m mllm.ChatMessage) string
 
 func FormatMessage(cm mllm.ChatMessage) string {
-	x := FormatMessageRaw(cm)
+	x := v1{}.FormatMessageRaw(cm)
 	if mdrend == nil || alreadyTermRendered(cm.Aux) {
 		return x
 	}
@@ -141,91 +134,6 @@ func italicMarkdown(s string) string {
 }
 
 var HideToolOut = false
-
-// FormatMessageRaw formats a ChatMessage into raw markdown text
-func FormatMessageRaw(cm mllm.ChatMessage) string {
-	if cm.Aux != nil {
-		return formatAux(cm.Aux)
-	}
-	if cm.IsEmpty() {
-		if len(cm.PendingToolCalls) != 0 {
-			bb := ncode.TwistAny(cm.PendingToolCalls.Combined().ToJSON(), func(v json.RawMessage) []byte {
-				return v
-			})
-			return "PENDING TOOL CALLS: " + string(bytes.Join(bb, []byte("\n")))
-		}
-		return fmt.Sprintf("[empty message] %s", ncode.JSONString(cm))
-	}
-	if cm.Role == "tool" && HideToolOut {
-		return ""
-	}
-	if cm.Role == "tool" && mllm.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.TruncateLogToolOutChars {
-		cm.Content = cm.Content[:mllm.TruncateLogToolOutChars]
-	}
-
-	if cm.Role != "" && cm.Role != "assistant" {
-		role := []rune(cm.Role)
-		role[0] = unicode.ToTitle(role[0])
-		if cm.From != "" {
-			role = []rune(fmt.Sprintf("%s (%s)", string(role), cm.From))
-		}
-		return fmt.Sprintf("%s: %s",
-			string(role), strings.TrimSpace(cm.Content))
-	}
-	if cm.Role == "" {
-		cm.Role = "???"
-	}
-	if strings.TrimSpace(cm.Content) == "" && cm.Reasoning == "" && len(cm.ToolCalls) == 0 {
-		cm.Content = "[pending]"
-	}
-	var buf strings.Builder
-
-	buf.WriteString(cm.From)
-	buf.WriteString(": ")
-
-	//mllm.HideThink = true // TODO actual hide think here
-	// old: think, content, tools
-	//_ = mllm.NewHandlerOut(&buf, "", "").HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
-
-	// new: do it here
-	if !mllm.HideThink && cm.Reasoning != "" {
-		buf.WriteString("\n")
-		buf.WriteString(italicMarkdown(cm.Reasoning))
-		buf.WriteString("\n")
-	}
-	if cm.Content != "" {
-		buf.WriteString(cm.Content)
-	}
-	if !mllm.HideToolCalls {
-		for _, v := range cm.ToolCalls {
-			buf.WriteString("\ntool call\n```json\n")
-			//	_ = mllm.ToolWriter(&buf, v)
-			var call mllm.Call[json.RawMessage]
-			_ = json.Unmarshal(v, &call)
-			_ = json.NewEncoder(&buf).Encode(call.Function)
-			buf.WriteString("\n```\n")
-		}
-	}
-	if !mllm.HideUsageStats {
-		if cm.Usage != nil && cm.Timings != nil {
-			buf.WriteString("\n")
-			buf.WriteString(indent(italicMarkdown(mllm.NewStats(*cm.Usage, *cm.Timings).SummaryString()), 2))
-			if cm.Usage.TotalTokens != nil {
-				fmt.Fprintf(&buf, "  *total count:          %d tokens*\n", *cm.Usage.TotalTokens)
-			}
-			buf.WriteString("\n---\n")
-		} else if cm.Usage != nil {
-			buf.WriteString("\n```json\n")
-			buf.WriteString(ncode.JSONString(cm.Usage))
-			buf.WriteString("\n```\n")
-		} else if cm.Timings != nil {
-			buf.WriteString("\n```json\n")
-			buf.WriteString(ncode.JSONString(cm.Timings))
-			buf.WriteString("\n```\n")
-		}
-	}
-	return strings.TrimSpace(buf.String())
-}
 
 func indent(s string, i int) string {
 	space := strings.Repeat(" ", i)
