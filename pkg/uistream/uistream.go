@@ -109,6 +109,9 @@ func (p *PendingStreamTUI) StreamHandler(cr mllm.ChatResponse) error {
 	if cr.Usage != nil {
 		p.cur.Usage = cr.Usage
 	}
+	if p.cur.Usage != nil && cr.Model != "" {
+		p.cur.Usage.Model = cr.Model
+	}
 	if cr.Timings != nil {
 		p.cur.Timings = cr.Timings
 	}

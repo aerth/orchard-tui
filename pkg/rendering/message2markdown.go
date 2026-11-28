@@ -81,8 +81,12 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 		if cm.Usage != nil && cm.Timings != nil {
 			buf.WriteString("\n")
 			buf.WriteString(indent(italicMarkdown(mllm.NewStats(*cm.Usage, *cm.Timings).SummaryString()), 2))
+			buf.WriteString("\n")
 			if cm.Usage.TotalTokens != nil {
 				fmt.Fprintf(&buf, "  *total count:          %d tokens*\n", *cm.Usage.TotalTokens)
+			}
+			if cm.Usage != nil && cm.Usage.Model != "" {
+				fmt.Fprintf(&buf, "  *model:                %s*\n", cm.Usage.Model)
 			}
 			buf.WriteString("\n---\n")
 		} else if cm.Usage != nil {
