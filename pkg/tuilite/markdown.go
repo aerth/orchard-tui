@@ -5,14 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/glamour/v2"
 	"charm.land/glamour/v2/styles"
-	"charm.land/lipgloss/v2"
 )
 
 var ErrUserCtrlC = errors.New("ctrl+c pressed")
@@ -20,6 +18,7 @@ var ErrUserCtrlC = errors.New("ctrl+c pressed")
 type MarkdownRenderer struct {
 	TermRenderer *glamour.TermRenderer
 	Alt          *glamour.TermRenderer
+	Width        int // to avoid replacing same width
 }
 
 type TickMsg struct {
@@ -57,15 +56,21 @@ const (
 
 type StyleType = int
 
-func NewRenderer(width int) *MarkdownRenderer {
+func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
 	if width == 0 {
+		slog.Warn("using default renderer width of 120")
 		width = 120
 	}
-	width = max(30, width)
-	innerWidth := max(80, width-40)
+	if width < 10 {
+		return nil
+	}
+	innerWidth := width - 2 - 2
+	if innerWidth < 0 {
+		innerWidth = width
+	}
 	horizontalBar := strings.Repeat("─", innerWidth)
 
-	hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
+	//hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
 
 	// Dynamically build the frames
 	customStyle := styles.TokyoNightStyleConfig
@@ -101,7 +106,7 @@ func NewRenderer(width int) *MarkdownRenderer {
 		slog.Error("could not make alt renderer", "err", err)
 		return nil
 	}
-	return &MarkdownRenderer{TermRenderer: r, Alt: alt}
+	return &MarkdownRenderer{TermRenderer: r, Alt: alt, Width: width}
 }
 
 func (tr *MarkdownRenderer) Render(in string, style int) (string, error) {

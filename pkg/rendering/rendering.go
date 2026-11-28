@@ -16,35 +16,44 @@ func IsRaw() bool {
 	return mdrend == nil
 }
 
-var oldrend = mdrend
+// mdrend is replaced with resize events and toggle-render shift+tab
+var (
+	mdrend  *tuilite.MarkdownRenderer = tuilite.NewRenderer(true, 80)
+	oldrend *tuilite.MarkdownRenderer = nil
+)
 
 func Render(s string, style int) (string, error) {
 	return mdrend.Render(s, style)
 }
 
-func ToggleMdRend(widthMaybe int) {
-	if mdrend != nil {
-		oldrend = mdrend
-		mdrend = nil
-	} else {
-		if oldrend != nil {
-			mdrend = oldrend
-		} else {
-			mdrend = tuilite.NewRenderer(widthMaybe)
-		}
-	}
-}
-
-func UpdateWidth(n int) {
-	if mdrend == nil {
+func ToggleMdRend(hasDarkBG bool, widthMaybe int) {
+	if (mdrend == nil) && (oldrend == nil) {
+		slog.Warn("both were nil")
+		mdrend = tuilite.NewRenderer(hasDarkBG, widthMaybe)
+		oldrend = nil
 		return
 	}
-	mdrend = tuilite.NewRenderer(n)
+	oldrend, mdrend = mdrend, oldrend
+}
+
+// UpdateWidth swaps out the renderer
+func UpdateWidth(hasDarkBG bool, n int) {
+	if mdrend == nil {
+		if oldrend.Width == n {
+			return
+		}
+		oldrend = tuilite.NewRenderer(hasDarkBG, n)
+		return
+	}
+	if mdrend.Width == n {
+		return
+	}
+	mdrend = tuilite.NewRenderer(hasDarkBG, n)
 }
 
 // RenderConvoSlice returns a string slice the size of convo
 //
-// Deprecated: use [RenderSlicePair]
+// Deprecated: use [RenderSlicePair] to edit in-place without alloc
 func RenderConvoSlice(convo mllm.ChatMessages, fn FormatterFunc) []string {
 	s := make([]string, len(convo))
 	RenderSlicePair(convo, s, fn)
@@ -61,15 +70,12 @@ func RenderSlicePair(convo mllm.ChatMessages, markdown []string, fn FormatterFun
 	}
 }
 
-// mdrend is replaced with resize events and toggle-render shift+tab
-var mdrend = tuilite.NewRenderer(80)
-
-func SetMdRend(width int) *tuilite.MarkdownRenderer {
+func SetMdRend(hasDarkBG bool, width int) *tuilite.MarkdownRenderer {
 	if width == 0 {
 		mdrend = nil
 		return nil
 	}
-	mdrend = tuilite.NewRenderer(width)
+	mdrend = tuilite.NewRenderer(hasDarkBG, width)
 	return mdrend
 }
 
@@ -137,7 +143,7 @@ var HideToolOut = false
 
 func indent(s string, i int) string {
 	space := strings.Repeat(" ", i)
-	return space + strings.ReplaceAll(s, "\n", "\n"+space)
+	return space + strings.ReplaceAll(strings.TrimSuffix(s, "\n"), "\n", "\n"+space)
 }
 
 func NewAux(s string, threadID uuid.UUID) *mllm.ChatMessage {
