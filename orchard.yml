@@ -4,6 +4,7 @@ toolhooks:
   apply_patch_id: make lint
   notify_send: echo
   all: notify-send "ToolCall-$TOOL_NAME" "$TOOL_ARGS"
-args: ["--now"]
+args: []
 env:
   DEBUG_LLM: 2
+  ORCHARD_NOW: 1
