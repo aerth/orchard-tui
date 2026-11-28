@@ -93,7 +93,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	default:
 		return m.withAnyAux(fmt.Errorf("slash-command %q not found", args[0])), nil
 	case "help":
-		m.addNewMessage("", "# Help\n"+helpflags+"\n\n"+helpslash)
+		m.addNewMessage("", "# Help\n"+helpflags+"\n\n"+helpslash+"\n\n"+helpkeybinds)
 		return m, nil
 	case "attach", "image", "img":
 		m.addPendingImage(args[1])

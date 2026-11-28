@@ -51,6 +51,9 @@ var helpflags string
 //go:embed docs/helpslash.md
 var helpslash string
 
+//go:embed docs/helpkeybinds.md
+var helpkeybinds string
+
 var welcomemessage = logo + "\n\n\nWelcome to Orchard AI (Beta)\n" +
 	`
 Copyright (c) 2026 aerth

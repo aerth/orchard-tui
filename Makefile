@@ -22,6 +22,9 @@ genhelpflags:
 genhelpslash:
 	rm -f docs/helpslash.md
 	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpslash.md based on ./slashcommands.go file. use nice markdown."
+genhelpkeybinds:
+	rm -f docs/helpkeybinds.md
+	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpkeybinds.md based on ./tui.go file. use nice markdown."
 genhelp: genhelpflags genhelpslash
 
 docker:
