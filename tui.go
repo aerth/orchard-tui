@@ -62,15 +62,21 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 	//if ta.Length() == 0 && len(convo) == 0 {
 	//	ta.InsertString(randomPrompt())
 	//}
+	newconvo := make(mllm.ChatMessages, len(convo), 10000)
+	copy(newconvo, convo)
+	messages := make([]string, len(convo), 10000)
+	if l := len(messages); l != 0 {
+		messages[l-1] = "(loading)"
+	}
 	x := model{
-		textarea: NewTextarea(),
-		viewport: NewViewport(),
-		err:      nil,
-		page:     1, // home page
-		threadID: mllm.DefaultThread,
-		ocfg:     ocfg,
-		//	messages:     rendering.RenderConvoSlice(convo, rendering.FormatMessageRaw),
-		convo:        convo,
+		textarea:     NewTextarea(),
+		viewport:     NewViewport(),
+		err:          nil,
+		page:         1, // home page
+		threadID:     mllm.DefaultThread,
+		ocfg:         ocfg,
+		convo:        newconvo,
+		messages:     messages,
 		Stickybottom: true,
 		hasDarkBG:    true,
 	}
