@@ -464,18 +464,23 @@ func main2(nowFlag, smoketest bool) error {
 		return nil
 	}
 	go func() {
+		defer func() {
+			slog.Warn("signal channel closed, bailing out")
+			os.Exit(1)
+		}()
 		x := 0
 		var t1 time.Time
 		for sig := range cancelchan {
 			x++
+			slog.Error("got signal", "also", len(cancelchan), "x", x)
 			if x > 4 && time.Since(t1) < time.Second*10 {
 				slog.Error("too many signals")
 				os.Exit(1)
 			}
 			global.cancelGen(fmt.Errorf("received signal %s", sig.String()))
-			go global.SendFunc(sig) // still sending the signal for ui to cancel
-			slog.Error("got signal", "also", len(cancelchan), "x", x)
+			go global.SendFunc(sig) // still sending the signal for ui to cancel (see `case os.Signal`)
 			if time.Since(t1) > time.Second*10 {
+				slog.Debug("reset sig timer", "was", x)
 				x = 1
 			} else if x > 3 && time.Since(t1) < time.Second*10 {
 				slog.Error("too many signals")
@@ -484,6 +489,7 @@ func main2(nowFlag, smoketest bool) error {
 			t1 = time.Now()
 		}
 	}()
+
 	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if !nowFlag {
 		fmt.Println("To proceed, press ENTER to open the chat interface.")

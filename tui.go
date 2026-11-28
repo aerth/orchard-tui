@@ -280,7 +280,14 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			m.page = 4
 			m.syncpage()
 		case "ctrl+c", "esc":
+			// cancel gen first
 			global.cancelGen(fmt.Errorf("user pressed ctrl+c to cancel"))
+			// handle repeated ctrl+c to quit
+			select {
+			case cancelchan <- os.Interrupt: // send the keypress to channel as a signal
+			default:
+				return m, tea.Quit
+			}
 			return m.WithTextMessage("Cancelled (press a few more times to quit)"), nil
 		case "ctrl+q":
 			global.cancelGen(fmt.Errorf("user pressed ctrl+q to quit the interface"))
