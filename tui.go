@@ -30,6 +30,7 @@ var _ = programOptions
 
 // View see [model.Update] [model.Init]
 func (m model) View() tea.View {
+	m.viewport.SoftWrap = true
 	viewportView := m.viewport.View()
 	//slog.Info("viewport", "size", len(viewportView))
 	var v tea.View
