@@ -267,14 +267,14 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		if len(args) != 2 {
 			return m.WithError(fmt.Errorf("need directory to cd")), nil
 		}
-		if err := os.Chdir(args[1]); err != nil {
+		if err := os.Chdir(os.ExpandEnv(strings.Replace(args[1], "~/", "${HOME}/", 1))); err != nil {
 			return m.WithError(err), nil
 		}
 		wd, err := os.Getwd()
 		if err != nil {
 			return m.WithError(err), nil
 		}
-		m.addNewMessage("system", fmt.Sprintf("Changed Directory: %q (user requested)", wd))
+		m.addNewMessage("user", fmt.Sprintf("(automated system message) Directory has change, current working directory: %q (user requested)", wd))
 		m.renderConvo(false)
 		return m, nil
 

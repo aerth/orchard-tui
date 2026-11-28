@@ -93,7 +93,7 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 			convo = convo[:len(convo)-1]
 		}
 		if len(convo) != 0 {
-			convo = append(convo, *mllm.Message{Role: "system", Content: fmt.Sprintf("The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second))}.ToThreadMessage("", ocfg.E.ThreadID))
+			convo = append(convo, *mllm.Message{Role: "user", Content: fmt.Sprintf("(automated system message) The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second))}.ToThreadMessage("", ocfg.E.ThreadID))
 		}
 	}
 	if ta.Length() == 0 && len(convo) == 0 {
