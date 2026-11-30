@@ -12,6 +12,8 @@ clean:
 	rm -rf bin
 run: build
 	bin/orchard-tui --version
+demo: build
+	bin/orchard-tui --thread welcome
 gen: build
 	bin/orchard-tui -h |& tail -n +2 >flags.txt
 install:

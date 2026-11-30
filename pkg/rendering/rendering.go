@@ -9,6 +9,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 )
 
@@ -23,6 +24,12 @@ var (
 )
 
 func Render(s string, style int) (string, error) {
+	if style == tuilite.StyleHidden {
+		return "", nil
+	}
+	if mdrend == nil {
+		return s, nil
+	}
 	return mdrend.Render(s, style)
 }
 
@@ -51,23 +58,59 @@ func UpdateWidth(hasDarkBG bool, n int) {
 	mdrend = tuilite.NewRenderer(hasDarkBG, n)
 }
 
-// RenderConvoSlice returns a string slice the size of convo
-//
-// Deprecated: use [RenderSlicePair] to edit in-place without alloc
-func RenderConvoSlice(convo mllm.ChatMessages, fn FormatterFunc) []string {
-	s := make([]string, len(convo))
-	RenderSlicePair(convo, s, fn)
-	return s
-}
+var resetcode = "\x1b[0m" // TODO: same as ? lipgloss.NewStyle().Background(lipgloss.NoColor{}).Render(" ")
 
 // RenderSlicePair in place, fn may be nil for default switch
-func RenderSlicePair(convo mllm.ChatMessages, markdown []string, fn FormatterFunc) {
+func RenderSlicePair(atIndex int, convo mllm.ChatMessages, markdown []string, fn FormatterFunc) {
+	if len(convo) == 0 {
+		panic("no convo given to render")
+	}
+	if len(convo) != len(markdown) {
+		panic("mismatch size")
+	}
 	if fn == nil {
 		fn = FormatMessage
 	}
-	for i := range convo {
-		markdown[i] = fn(convo[i])
+	//width := 0
+	var rnfn func(str ...string) string
+	if false && mdrend != nil { //
+		//	width := mdrend.Width
+		//rnfn = lipgloss.NewStyle().Height(25).Width(width).Padding(0).Margin(0).Render
+		rnfn = lipgloss.NewStyle().Padding(0).Margin(0).Render
+	} else {
+		//width = oldrend.Width
+		rnfn = func(strs ...string) string { return strings.Join(strs, "\n\n") }
 	}
+	l := len(convo)
+	for i := range convo {
+		s := rnfn(fn(convo[i]))
+		s = strings.TrimSpace(s)
+		if isDebugging {
+			markdown[i] = fmt.Sprintf("%04d/%04d %s\n", atIndex+i+1, atIndex+l, convo[i].MessageID) +
+				firstLineOnly(s) + resetcode
+		} else {
+			markdown[i] = s + resetcode
+		}
+		if true {
+			continue
+		}
+		slog.Info("RenderSlicePair", "i", i,
+			"len", len(convo), "acc", strings.Count(strings.Join(markdown, "\n"), "\n"),
+			"on", mdrend != nil, "lines", strings.Count(s, "\n"),
+			"caller4", stackerr.GetFuncCallerInfo().String(),
+			"caller5", stackerr.GetFuncCallerInfo(1).String(),
+		)
+	}
+}
+
+var isDebugging = false
+
+func firstLineOnly(s string) string {
+	if !isDebugging {
+		return s
+	}
+	slog.Info("getting", "s", s[:min(60, len(s))], "len", len(s))
+	return s
 }
 
 func SetMdRend(hasDarkBG bool, width int) *tuilite.MarkdownRenderer {
@@ -83,13 +126,19 @@ type FormatterFunc = func(m mllm.ChatMessage) string
 
 func FormatMessage(cm mllm.ChatMessage) string {
 	x := v1{}.FormatMessageRaw(cm)
+	if x == "" {
+		return "(Empty)"
+	}
 	if mdrend == nil || alreadyTermRendered(cm.Aux) {
 		return x
 	}
-	y, z := mdrend.Render(x, tuilite.StyleA)
+	y, z := Render(x, tuilite.StyleA)
 	if z != nil {
 		slog.Error("markdown", "err", z)
 		return x
+	}
+	if y == "" {
+		return "(became empty)"
 	}
 	return y
 }
@@ -122,11 +171,14 @@ func formatAux(v any) string {
 	case string:
 		return aux
 	default:
-		return fmt.Sprint(aux)
+		return fmt.Sprintf("%T: %v", aux, aux)
 	}
 }
 
 func italicMarkdown(s string) string {
+	if mdrend == nil {
+		return s
+	}
 	if s == "" {
 		return ""
 	}
@@ -142,6 +194,9 @@ func italicMarkdown(s string) string {
 var HideToolOut = false
 
 func indent(s string, i int) string {
+	if s == "" {
+		return s
+	}
 	space := strings.Repeat(" ", i)
 	return space + strings.ReplaceAll(strings.TrimSuffix(s, "\n"), "\n", "\n"+space)
 }

@@ -130,7 +130,9 @@ func znotify(cr mllm.ChatResponse, cur mllm.ChatMessage) {
 			x.Usage = cr.Usage
 		}
 		go SendFunc(Frag{M: x, Done: cr.Done, ID: cur.MessageID})
-	} else {
-		slog.Debug("dropped znotify")
+	} else if debugging {
+		slog.Debug("dropped znotify", "cur", cur)
 	}
 }
+
+var debugging = false

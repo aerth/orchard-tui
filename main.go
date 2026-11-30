@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -30,6 +31,7 @@ import (
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/persistence"
+	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/skillfinder"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard-tui/pkg/welcomepage"
@@ -81,7 +83,12 @@ func init() {
 	welcomepage.SetWelcomeMessage(welcomemessage + "\n" + warningmessage)
 }
 
-var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, shift+enter: newline, shift+tab: toggle render, enter: send"
+var (
+	mainctx, maincancel = context.WithCancelCause(context.Background())
+	stopworld           = context.Background()
+)
+
+var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, shift+enter: newline, shift+tab: toggle render, enter: send, use /help for additional help"
 
 var programOptions = []tea.ProgramOption{
 	tea.WithoutSignalHandler(),
@@ -124,7 +131,12 @@ func slogReplace(groups []string, a slog.Attr) slog.Attr {
 	return a
 }
 
+var placeholder = "random"
+
 func randomPrompt() string {
+	if placeholder != "random" {
+		return placeholder
+	}
 	a := []string{
 		"What directory are we in?",
 		"Hi",
@@ -164,6 +176,11 @@ func toolboxesLoad(dirsfull string) (mllm.Tools, error) {
 var sloglvl = new(slog.LevelVar)
 
 func isLocal(s string) bool {
+	u, _ := url.Parse(s)
+	if u == nil {
+		return false
+	}
+	s = u.Host
 	ip, _, _ := net.SplitHostPort(s)
 	if net.ParseIP(ip).String() == ip {
 		return true
@@ -200,7 +217,7 @@ func main() {
 		println(err.Error())
 		os.Exit(1)
 	}
-	var nowflag bool = os.Getenv("ORCHARD_NOW") == "1"
+	nowflag := os.Getenv("ORCHARD_NOW") == "1"
 	flag.BoolVar(&nowflag, "now", nowflag, "dont perform startup check")
 	log.SetFlags(0)
 	mllm.Flags()
@@ -210,6 +227,11 @@ func main() {
 	_ = toolboxes.BackgroundToolWrapFunc
 	orchard.ExtendedFlags()
 	Flags(&dbfile, &smoketest)
+	flag.StringVar(&placeholder, "placeholder", placeholder, "placeholder on new conversation")
+	flag.BoolFunc("plain", "start with rendering off, making it easier to copy to clipboard (as if you pressed shift+tab)", func(s string) error {
+		rendering.ToggleMdRend(false, 0)
+		return nil
+	})
 	flag.Parse() // orchard flags might change dir
 	withFps()
 	loadEnv()
@@ -269,7 +291,7 @@ func start(dbfile string, nowflag bool, smoketest bool) {
 		}
 		slog.Info("using ORCHARD_DB", "path", dbfile, "from", s)
 	}
-	if dbfile != "" {
+	if dbfile != "" && dbfile != "none" {
 		wd, err := os.Getwd()
 		if err != nil {
 			log.Fatalf("getwd: %+v", err)
@@ -357,7 +379,7 @@ func main2(nowFlag, smoketest bool) error {
 	toolnames := getnames(tools)
 	var convo mllm.ChatMessages
 	if ocfg.DB != nil {
-		got, err := ocfg.GormThreadReader(context.TODO(), ocfg.E.ThreadID)
+		got, err := ocfg.GormThreadReader(stopworld, ocfg.E.ThreadID)
 		if err != nil {
 			slog.Warn("thread reader", "err", err)
 		}
@@ -388,6 +410,7 @@ func main2(nowFlag, smoketest bool) error {
 				if _, err := ocfg.DB.Where("created_at = ?", convo[i].CreatedAt).Updates(ctx, convo[i]); err != nil {
 					return err
 				}
+				slog.Warn("had to migrate db", "i", i, "cm", convo[i])
 			}
 		}
 	}
@@ -472,14 +495,19 @@ func main2(nowFlag, smoketest bool) error {
 		var t1 time.Time
 		for sig := range cancelchan {
 			x++
+			err := fmt.Errorf("received signal %s", sig.String())
 			slog.Error("got signal", "also", len(cancelchan), "x", x)
-			if x > 4 && time.Since(t1) < time.Second*10 {
-				slog.Error("too many signals")
+			if x > 2 && time.Since(t1) < time.Second*2 {
+				slog.Error("too many signals, shutting down ui")
+				maincancel(err)
+				go p.Quit()               // should exit the program
+				<-time.After(time.Second) // wait for tea
+				p.Kill()                  // tea did not exit.
 				os.Exit(1)
 			}
-			global.cancelGen(fmt.Errorf("received signal %s", sig.String()))
+			global.cancelGen(err)
 			go global.SendFunc(sig) // still sending the signal for ui to cancel (see `case os.Signal`)
-			if time.Since(t1) > time.Second*10 {
+			if time.Since(t1) > time.Second*3 {
 				slog.Debug("reset sig timer", "was", x)
 				x = 1
 			} else if x > 3 && time.Since(t1) < time.Second*10 {
@@ -490,11 +518,11 @@ func main2(nowFlag, smoketest bool) error {
 		}
 	}()
 
-	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if !nowFlag {
 		fmt.Println("To proceed, press ENTER to open the chat interface.")
 		_, _ = os.Stdin.Read([]byte{0})
 	}
+	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	if _, err := p.Run(); err != nil {
 		return fmt.Errorf("%w", err)
 	}

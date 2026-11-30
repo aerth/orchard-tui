@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/glamour/v2"
+	"charm.land/glamour/v2/ansi"
 	"charm.land/glamour/v2/styles"
+	"charm.land/lipgloss/v2"
+	"github.com/aerth/mostly/stackerr"
 )
 
 var ErrUserCtrlC = errors.New("ctrl+c pressed")
@@ -19,6 +21,21 @@ type MarkdownRenderer struct {
 	TermRenderer *glamour.TermRenderer
 	Alt          *glamour.TermRenderer
 	Width        int // to avoid replacing same width
+}
+
+func (tr *MarkdownRenderer) RenderString(s string, style int) string {
+	if s == "" {
+		return "nothing to render"
+	}
+	v, err := tr.Render(s, style)
+	if err != nil {
+		slog.Error("render", "err", err)
+		return "(error)"
+	}
+	if v == "" {
+		v = "empty rendered"
+	}
+	return v
 }
 
 type TickMsg struct {
@@ -56,6 +73,35 @@ const (
 
 type StyleType = int
 
+var Style1, Style2 ansi.StyleConfig
+
+func Styles(hasDarkBG bool) (ansi.StyleConfig, ansi.StyleConfig) {
+	slog.Info("creating new styles")
+	// Dynamically build the frames
+	customStyle := styles.TokyoNightStyleConfig
+	altStyle := *new(customStyle)
+	//altStyle := styles.DraculaStyleConfig
+	if !hasDarkBG {
+		println("IS NOT DARK")
+		customStyle = styles.LightStyleConfig
+		altStyle = *new(styles.LightStyleConfig)
+	}
+	//customStyle.Emph.Faint = new(true)
+	//customStyle.Emph.Color = new("244")
+	//customStyle.Text.Color = new("14")
+	//	customStyle.CodeBlock.IndentToken = new("│ ")
+	//	*customStyle.Document.IndentToken = ">"
+	//customStyle.CodeBlock.Indent = new(uint(2))
+	//customStyle.CodeBlock.Margin = new(uint(2))
+	//customStyle.Document.Margin = new(uint(0))
+	//customStyle.DefinitionList.Indent = new(uint(2))
+	customStyle.Document.Suffix = "─────────" + resetcode
+	Style1, Style2 = customStyle, altStyle
+	return customStyle, altStyle
+}
+
+var resetcode = lipgloss.NewStyle().Background(lipgloss.NoColor{}).Render(" ")
+
 func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
 	if width == 0 {
 		slog.Warn("using default renderer width of 120")
@@ -64,44 +110,28 @@ func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
 	if width < 10 {
 		return nil
 	}
-	innerWidth := width - 2 - 2
+	innerWidth := width //width - 2 - 2
 	if innerWidth < 0 {
 		innerWidth = width
 	}
-	horizontalBar := strings.Repeat("─", innerWidth)
-
+	// slow
 	//hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
 
-	// Dynamically build the frames
-	customStyle := styles.TokyoNightStyleConfig
-	altStyle := styles.DraculaStyleConfig
-	if !hasDarkBG {
-		println("IS NOT DARK")
-		customStyle = styles.LightStyleConfig
-		altStyle = *new(styles.LightStyleConfig)
-	}
-	customStyle.Emph.Faint = new(true)
-	customStyle.Emph.Color = new("244")
-	customStyle.Text.Color = new("14")
-	customStyle.CodeBlock.BlockPrefix = "╭" + horizontalBar + "╮\n"
-	customStyle.CodeBlock.BlockSuffix = "\n╰" + horizontalBar + "╯"
-	customStyle.CodeBlock.IndentToken = new("│ ")
-	customStyle.CodeBlock.Indent = new(uint(1))
-	customStyle.Document.Margin = new(uint(1))
 	flags := []glamour.TermRendererOption{
-		glamour.WithWordWrap(width),
+		glamour.WithWordWrap(innerWidth),
 		glamour.WithPreservedNewLines(), glamour.WithEmoji(),
-		// glamour.WithEnvironmentConfig(),
 	}
-	r, err := glamour.NewTermRenderer(append(flags,
-		glamour.WithStyles(customStyle))...)
+	customStyle, altStyle := Style1, Style2
+	if Style1 == (ansi.StyleConfig{}) {
+		customStyle, altStyle = Styles(hasDarkBG)
+	}
+
+	r, err := glamour.NewTermRenderer(append(flags, glamour.WithStyles(customStyle))...)
 	if err != nil {
 		slog.Error("could not make renderer", "err", err)
 		return nil
 	}
-	alt, err := glamour.NewTermRenderer(append(flags,
-		glamour.WithStyles(altStyle))...)
-	//			styles.DraculaStyleConfig))...)
+	alt, err := glamour.NewTermRenderer(append(flags, glamour.WithStyles(altStyle))...)
 	if err != nil {
 		slog.Error("could not make alt renderer", "err", err)
 		return nil
@@ -110,6 +140,9 @@ func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
 }
 
 func (tr *MarkdownRenderer) Render(in string, style int) (string, error) {
+	if in == "" {
+		return "(empty one)", nil
+	}
 	if tr == nil {
 		return in, nil
 	}
@@ -117,9 +150,18 @@ func (tr *MarkdownRenderer) Render(in string, style int) (string, error) {
 		return "", nil
 	}
 	r := tr.TermRenderer
-	if style != 0 && tr.Alt != nil {
+	if style == StyleB {
 		r = tr.Alt
 	}
+	//if style != 0 && tr.Alt != nil {
+	//	r = tr.Alt
+	//}
 	b, err := r.RenderBytes([]byte(in))
+	if err != nil {
+		return string(b), stackerr.Errorf("%w", err)
+	}
+	if len(b) == 0 {
+		return "Wow empty", nil
+	}
 	return string(b), err
 }

@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"uuid"
 
 	tea "charm.land/bubbletea/v2"
@@ -21,8 +23,7 @@ import (
 )
 
 func (m *model) addNewM(msg mllm.ChatMessage) {
-	m.convo = append(m.convo, msg)
-	m.messages = append(m.messages, "")
+	m.appendConvoMessage(msg, "")
 	m.renderConvo(false)
 }
 
@@ -53,7 +54,7 @@ func (m *model) addPendingImage(name string) {
 		return
 	}
 	m.pendingAttachImages = append(m.pendingAttachImages, name)
-	m.WithTextMessage("Attached image for next message")
+	m.WithTextMessage("Attached image for next messagea")
 }
 
 func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
@@ -71,7 +72,9 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		isShell = false
 	}
 	if isShell {
-		c := exec.CommandContext(context.TODO(), "bash", "-c", cmd)
+		ctx, cancel := signal.NotifyContext(mainctx, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+		defer cancel()
+		c := exec.CommandContext(ctx, "bash", "-c", cmd)
 		out, err := c.CombinedOutput()
 		output := strings.TrimSpace(string(out))
 		if output == "" {
@@ -91,7 +94,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	}
 	switch args[0] {
 	default:
-		return m.withAnyAux(fmt.Errorf("slash-command %q not found", args[0])), nil
+		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
 	case "help":
 		m.addNewMessage("", "# Help\n"+helpflags+"\n\n"+helpslash+"\n\n"+helpkeybinds)
 		return m, nil
@@ -156,7 +159,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		switch args[1] {
 		default:
-			return m.WithTextMessage("usage: /hide [think|calls|toolout] to toggle display"), nil
+			return m.WithTextMessage("usage: /hide [think|calls|toolout|usage] to toggle display"), nil
 		case "think":
 			mllm.HideThink = !mllm.HideThink
 			m.renderConvo(true)
@@ -169,7 +172,6 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		case "usage":
 			mllm.HideUsageStats = !mllm.HideUsageStats
 			m.renderConvo(true)
-
 		}
 
 		return m, nil
@@ -182,7 +184,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		if len(args) != 2 {
 			return m.printf("need filename argument"), nil
 		}
-		thing, err := os.ReadFile(args[1])
+		thing, err := os.ReadFile(tilde(args[1]))
 		if err != nil {
 			return m.printf("load file failed: %+v", err), nil
 		}
@@ -194,7 +196,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			if isMinus {
 				args[1] = post
 				m.ocfg.SkillNames = slices.DeleteFunc(m.ocfg.SkillNames, func(v string) bool {
-					return v == args[1]
+					return v == args[1] || args[1] == "all"
 				})
 			} else {
 				m.ocfg.SkillNames = append(m.ocfg.SkillNames, args[1])
@@ -202,16 +204,25 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
 		// TODO
-	case "compact":
-		convo, err := compactor.V1(context.TODO(), m.convo[m.startAt:])
-		if err != nil {
-			return m.WithError(err), nil
+	case "compact", "compression":
+		a := slices.Clone(m.convo[m.startAt:])
+		if len(a) == 0 {
+			return m, nil
 		}
-		m.startAt = len(m.convo)
-		m.convo = append(m.convo, convo...)
-		m.messages = append(m.messages, rendering.RenderConvoSlice(convo, rendering.FormatMessage)...)
-		m.renderConvo(true)
-		return m.WithTextMessage("Compacted"), nil
+		return m.WithTextMessage("started compression"), func() tea.Msg {
+			convo, err := compactor.V1(context.TODO(), a)
+			if err != nil {
+				return err
+			}
+			return CompressedConvo{M: convo}
+		}
+		/*
+			m.startAt = len(m.convo)
+			m.convo = append(m.convo, convo...)                            // slash compact
+			m.messages = append(m.messages, make([]string, len(convo))...) // slash compact
+			rendering.RenderSlicePair(m.startAt, m.convo[m.startAt:], m.messages[m.startAt:], rendering.FormatMessage)
+			m.renderConvo(false)
+			return m.WithTextMessage("Compacted"), nil*/
 	case "role": // used in [startGen]
 		if len(args) == 1 {
 			return m.WithTextMessage("Current role: " + global.role), nil
@@ -223,8 +234,8 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		global.role = name
 		return m.WithTextMessage("Current role: " + global.role), nil
 	case "clear":
-		m.convo = nil
-		m.messages = nil
+		m.convo = make(mllm.ChatMessages, 0, 10000)
+		m.messages = make([]string, 0, 10000)
 		m.startAt = 0
 		m.renderConvo(true)
 		if m.ocfg.DB != nil {
@@ -241,42 +252,47 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			var err error
 			n, err = strconv.Atoi(args[1])
 			if err != nil {
-				return m.WithError(err), nil
+				m.WithError(err)
+				return m.UpdateViewport(nil, "")
 			}
 			if n < 1 || n > len(m.convo) {
-				return m.WithError(fmt.Errorf("out of range")), nil
+				m.WithError(fmt.Errorf("out of range"))
+				return m.UpdateViewport(nil, "")
 			}
 		}
 		if n >= len(m.convo) {
 			m.convo = nil
-			m.renderConvo(true)
 		} else {
 			m.convo = m.convo[:len(m.convo)-n]
-			m.renderConvo(false)
 		}
+		m.renderConvo(true)
 		*m = m.WithTextMessage(fmt.Sprintf("undid %d messages now have %d", n, len(m.convo)))
 		*m = m.WithTextMessage(fmt.Sprintf("convo roles: %v", m.convo.TopN(10).Roles()))
 		if m.ocfg.DB != nil {
 			ctx := context.TODO()
 			if _, err := m.ocfg.DB.Where("thread = ? AND created_at > ?", m.threadID, m.convo.Top().CreatedAt).Delete(ctx); err != nil {
-				return m.WithError(err), nil
+				m.WithError(err)
+				return m.UpdateViewport(nil, "")
 			}
 		}
-		return m, nil
+		return m.UpdateViewport(nil, "")
 	case "cd":
 		if len(args) != 2 {
-			return m.WithError(fmt.Errorf("need directory to cd")), nil
+			m.WithError(fmt.Errorf("need directory to cd"))
+			return m.UpdateViewport(nil, "")
 		}
 		if err := os.Chdir(os.ExpandEnv(strings.Replace(args[1], "~/", "${HOME}/", 1))); err != nil {
-			return m.WithError(err), nil
+			m.WithError(err)
+			return m.UpdateViewport(nil, "")
 		}
 		wd, err := os.Getwd()
 		if err != nil {
-			return m.WithError(err), nil
+			m.WithError(err)
+			return m.UpdateViewport(nil, "")
 		}
 		m.addNewMessage("user", fmt.Sprintf("(automated system message) Directory has change, current working directory: %q (user requested)", wd))
 		m.renderConvo(false)
-		return m, nil
+		return m.UpdateViewport(nil, "")
 
 	}
 }

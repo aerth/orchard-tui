@@ -8,7 +8,7 @@ foo() (
 		[[ -e $infofile ]] && head --verbose --lines 121 "$infofile" && break
 	done
 	echo "==> 'Tree ./' <=="
-	tree --gitignore -f -i | head -n 50
+	tree --gitignore -f -i | head -n 90
 )
 foo
 echo
