@@ -919,9 +919,14 @@ func (m *model) syncpage() {
 
 func (m *model) gotoPage2() {
 	js := string(ncode.JSONIndent(m.mostRecentRequest))
+	// req
 	mostRecentRequestJS := "```json\n" + js + "\n```\n"
-	mostRecentRequestJS += fmt.Sprintf("\n(%d messages)\n", len(m.mostRecentRequest.Messages))
-	if m.mostRecentResponse.Usage != nil {
+	if m.mostRecentRequest != nil {
+		mostRecentRequestJS += fmt.Sprintf("\n(%d messages)\n", len(m.mostRecentRequest.Messages))
+	}
+
+	// grab tokens from resp
+	if m.mostRecentResponse != nil && m.mostRecentResponse.Usage != nil {
 		mostRecentRequestJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentResponse.Usage.TotalTokens)
 	}
 	r, err := rendering.Render(mostRecentRequestJS, tuilite.StyleB)
