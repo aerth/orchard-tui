@@ -941,9 +941,11 @@ func (m *model) gotoPage2() {
 func (m *model) gotoPage3() {
 	js := string(ncode.JSONIndent(m.mostRecentResponse))
 	mostRecentResponseJS := "```json\n" + js + "\n```\n"
-	mostRecentResponseJS += fmt.Sprintf("\n(%d chars)\n", len(m.mostRecentResponse.Message.Content))
-	if m.mostRecentResponse.Usage != nil {
-		mostRecentResponseJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentResponse.Usage.TotalTokens)
+	if m.mostRecentResponse != nil {
+		mostRecentResponseJS += fmt.Sprintf("\n(%d chars)\n", len(m.mostRecentResponse.Message.Content))
+		if m.mostRecentResponse.Usage != nil {
+			mostRecentResponseJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentResponse.Usage.TotalTokens)
+		}
 	}
 
 	r, err := rendering.Render(mostRecentResponseJS, tuilite.StyleB)
