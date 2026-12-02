@@ -1,3 +1,4 @@
+// Command orchard-tui chat interface
 package main
 
 // A simple program demonstrating the text area component from the Bubbles
@@ -35,7 +36,9 @@ import (
 	"github.com/aerth/orchard-tui/pkg/skillfinder"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard-tui/pkg/welcomepage"
+	"github.com/aerth/orchard/pkg/builtintools"
 	"github.com/aerth/orchard/pkg/compactor"
+	"github.com/aerth/orchard/pkg/orchardenv"
 	"github.com/aerth/orchard/pkg/orchardyml"
 	"github.com/aerth/orchard/pkg/toolboxes"
 	"gorm.io/gorm"
@@ -103,7 +106,6 @@ var global = struct {
 	SendFunc  func(tea.Msg) // [tea.Program.Send]
 	cancelGen func(error)   // cancel latest gen, replaced by [startGen]
 	envFile   string        // cmdline flag, may be 'none'
-	role      string        // to read ./roles/match*.md
 	Username  string        // for orchard.Config
 	// Config    orchard.Config
 }{
@@ -113,6 +115,7 @@ var global = struct {
 var (
 	version             = "0.0.x"
 	gitcommit           = ""
+	buildtime           = "???"
 	_         tea.Model = model{}
 )
 
@@ -198,6 +201,9 @@ func isLocal(s string) bool {
 var projectget string
 
 func runBashInfo() (string, error) {
+	if _, err := os.Stat(".git"); err != nil {
+		return "", nil
+	}
 	// const projectget = `echo "Current Project Info"; date; set -x; tree -L2; find ./pytools ./pkg ./cmd -name '*.py' -or -name '*.go' ; bat --style=+header --style=+header-filename --decorations=always --paging=never --wrap=never --terminal-width=60  README.md; git log -n 3; scc`
 	out, err := exec.Command("bash", "-c", projectget).Output()
 	if err != nil {
@@ -208,7 +214,6 @@ func runBashInfo() (string, error) {
 }
 
 func main() {
-	mllm.DefaultWriter = io.Discard
 	mllm.DefaultOptions.Debug = 0
 	sloglvl.Set(slog.LevelDebug)
 	var dbfile string
@@ -239,34 +244,33 @@ func main() {
 }
 
 func loadEnv() {
-	// load missing env
-	if global.envFile == "" {
-		envfile := os.ExpandEnv("${XDG_CONFIG_HOME}/orchard/env")
-		if _, err := os.Stat(envfile); err != nil {
-			if x := os.ExpandEnv("${HOME}/.config/orchard/env"); x != envfile {
-				envfile = x
-				if _, err = os.Stat(envfile); err != nil {
-					envfile = ""
-				}
-			}
+	// look in places for env
+	if global.envFile == "" { // set by '-e' flag
+		if _, ok := os.LookupEnv("XDG_CONFIG_HOME"); ok {
+			global.envFile = os.ExpandEnv("${XDG_CONFIG_HOME}/orchard/env")
+		} else if _, ok := os.LookupEnv("HOME"); ok {
+			global.envFile = os.ExpandEnv("${HOME}/.config/orchard/env")
+		} else if _, err := os.Stat("/etc/orchard/env"); err == nil {
+			global.envFile = os.ExpandEnv("/etc/orchard/env")
 		}
-		global.envFile = envfile
 	}
+	// load missing env
 	if global.envFile != "" && global.envFile != "none" {
 		if err := godotenv.Load(global.envFile); err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
 				log.Fatalf("dot env: %+v", err)
 			}
+		} else {
+			slog.Debug("loaded env file")
 		}
 		global.envFile = "" // :)
 	}
 }
 
-func loadTools() mllm.Tools {
+func loadTools(dir string) mllm.Tools {
 	var tools mllm.Tools
-	dirs := os.Getenv("ORCHARD_TOOLS")
 	var err error
-	if tools, err = toolboxesLoad(dirs); err != nil {
+	if tools, err = toolboxesLoad(dir); err != nil {
 		slog.Error("load toolboxes", "err", err)
 		return nil
 	}
@@ -277,7 +281,7 @@ func loadTools() mllm.Tools {
 func start(dbfile string, nowflag bool, smoketest bool) {
 	// test env quick first
 	{
-		client := mllm.Default()
+		client := mllm.Default() // test env
 		if err := client.ValidateConfig(nil); err != nil {
 			log.Fatalf("%+v", stackerr.Errorf("%w", err))
 		}
@@ -305,7 +309,8 @@ func start(dbfile string, nowflag bool, smoketest bool) {
 	}
 	if err := main2(nowflag, smoketest); err != nil {
 		if errors.Is(err, ErrConfig) {
-			fmt.Println("Example environment: LLM_HOST='https://ollama.home.arpa/v1/chat/completions'  LLM_MODEL=gemma4:12b LLM_API_KEY=12345", "error:", err)
+			slog.Error("not configured", "err", err)
+			fmt.Println("Example environment:\n\tLLM_HOST='https://ollama.home.arpa/v1/chat/completions'  LLM_MODEL=gemma4:12b LLM_API_KEY=12345")
 		} else {
 			slog.Error("fatal", "err", err)
 		}
@@ -327,8 +332,27 @@ var (
 )
 
 func main2(nowFlag, smoketest bool) error {
-	tools := loadTools() // scan toolbox dir
+	toolboxdir := os.Getenv("ORCHARD_TOOLS")
+	tools := loadTools(toolboxdir) // scan toolbox dir
 	ocfg := orchard.New()
+
+	// CLEAR ENV. no env past this point
+	if os.Getenv("ORCHARD_KEEP_ENV") == "" {
+		reloadEnv() // for ORCHARD_NO_POPTOP
+		guardclient := mllm.Default()
+		builtintools.LLM2 = func() mllm.E {
+			return guardclient
+		}
+		e := orchardenv.ExtendedOKENVMAP()
+		os.Clearenv()
+		for k, v := range e {
+			if err := os.Setenv(k, v); err != nil {
+				return err
+			}
+		}
+	}
+
+	// TODO: remove include_usage as its default now in mllm package?
 	ocfg.E.Options.StreamOptions = map[string]any{"include_usage": true}
 	ocfg.UserName = global.Username
 	ocfg.DB = global.gdbx
@@ -341,6 +365,7 @@ func main2(nowFlag, smoketest bool) error {
 		}
 		if len(sc.SkillNames) != 0 {
 			skills := skillfinder.FindSkills(sc.SkillNames...)
+			s += "\n" // ensure newline
 			s += skillfinder.LoadSkill(skills...)
 		}
 		if sc.Role != "" {
@@ -354,6 +379,11 @@ func main2(nowFlag, smoketest bool) error {
 			slog.Error("runBashInfo for system prompt", "err", err)
 			return s, nil
 		}
+		wd, _ := os.Getwd()
+		if wd == "$HOME" {
+			s2 += "\nWe are currently in the user's homedir, be extra careful. Do not modify files without explicit permission from the user."
+		}
+
 		return s + "\n" + s2, nil
 	}
 	mllm.DefaultKeepAlive = -1
@@ -370,8 +400,9 @@ func main2(nowFlag, smoketest bool) error {
 		println("migrations completed")
 		return nil
 	}
-	// rendered
-	fmt.Println(welcomepage.Welcomemodel{}.View().Content)
+	if !nowFlag {
+		fmt.Println(welcomepage.Welcomemodel{}.View().Content)
+	}
 	if global.gdbx == nil {
 		fmt.Println("Persistence is disabled (use -db flag for sqlite)")
 	}
@@ -397,13 +428,13 @@ func main2(nowFlag, smoketest bool) error {
 				convo[i].MessageID = uuid.New()
 				needsUpdate = true
 			}
-			if convo[i].From == "" && convo[i].Role != "system" {
+			if username != "" && convo[i].From == "" && convo[i].Role != "system" {
 				if convo[i].Role == "user" {
 					convo[i].From = username
 				} else {
 					convo[i].From = botname
+					needsUpdate = true
 				}
-				needsUpdate = true
 			}
 			if needsUpdate {
 				ctx := context.TODO()
@@ -436,7 +467,9 @@ func main2(nowFlag, smoketest bool) error {
 		return ErrConfig
 	}
 	fmt.Println()
-	requireBashApprovalIfNewb()
+	if toolboxdir == "" {
+		requireBashApprovalIfNewb()
+	}
 	if !nowFlag {
 		if err := startupcheck(ocfg, os.Stdout); err != nil {
 			fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
@@ -523,18 +556,36 @@ func main2(nowFlag, smoketest bool) error {
 		_, _ = os.Stdin.Read([]byte{0})
 	}
 	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
-	if _, err := p.Run(); err != nil {
+	m, err := p.Run()
+	if !config.DontPrintExit {
+		if m2, ok := m.(model); ok {
+			// print whole convo to stderr
+			for i := range m2.messages {
+				println(m2.messages[i])
+			}
+		}
+	}
+	if err != nil {
 		return fmt.Errorf("%w", err)
 	}
 	return nil
 }
 
+// config orchard-tui specific compile-time config
+var config = struct {
+	DontPrintExit bool
+}{
+	DontPrintExit: noexitdump != "",
+}
+
+// -X main.noexitdump=1
+var noexitdump = ""
+
 func startupcheck(client orchard.Config, w io.Writer) error {
 	ctx := context.TODO()
-	//client := orchard.Config{E: mllm.Default()}
 	client.Toolbox = nil
-	client.E.StreamWriter.Writer = nil
-	client.E.Writer = w
+	client.E.StreamWriter.Writer = w
+	client.E.StreamWriter.ThinkWriter = w
 	s, err := client.SystemPrompt(client.StateConfig)
 	if err != nil {
 		return stackerr.Errorf("%w", err)

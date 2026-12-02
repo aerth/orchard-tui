@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"runtime/debug"
 	"slices"
@@ -159,6 +160,9 @@ func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, rever
 	return ""
 }
 
+// default true
+var altScreen = os.Getenv("ORCHARD_NO_ALTSCREEN") == ""
+
 // View see [model.Update] [model.Init]
 func (m model) View() tea.View {
 	t1 := time.Now()
@@ -171,7 +175,7 @@ func (m model) View() tea.View {
 	//m.viewport.FillHeight = false
 	//slog.Info("viewport", "size", len(viewportView))
 	var v tea.View
-	v.AltScreen = !rendering.IsRaw()
+	v.AltScreen = altScreen //!rendering.IsRaw()
 	v.WindowTitle = "Orchard AI"
 	v.MouseMode = tea.MouseModeCellMotion
 	viewportView := m.viewportView
@@ -249,20 +253,31 @@ func (m *model) appendConvoMessage(cm mllm.ChatMessage, rendered string) {
 	//}
 }
 
-var startup1 = false
+var (
+	startup1 bool = os.Getenv("ORCHARD_NO_POPTOP") == "" // useful
+	startup2 bool = os.Getenv("ORCHARD_NO_RESUME") == "" // useful
+)
+
+func reloadEnv() {
+	startup1 = os.Getenv("ORCHARD_NO_POPTOP") == ""
+	startup2 = os.Getenv("ORCHARD_NO_RESUME") == ""
+	altScreen = os.Getenv("ORCHARD_NO_ALTSCREEN") == ""
+}
 
 func (m *model) initialize() {
 	if len(m.messages) != len(m.convo) {
 		panic("messages and convo size must be synchronized")
 	}
+	topTime := m.convo.Top().CreatedAt // if convo, accurate top time regardless of pop
 	if len(m.convo) != 0 && startup1 {
-		topTime := m.convo.Top().CreatedAt // accurate top time regardless of pop
 		// minus
 		if top := m.convo.Top(); top.Role == "user" {
 			m.textarea.InsertString(top.Content)
 			m.convo = m.convo[:len(m.convo)-1]          // shrink
 			m.messages = m.messages[:len(m.messages)-1] // shrink
 		}
+	}
+	if len(m.convo) != 0 && startup2 {
 		// add
 		m.appendConvoMessage(*mllm.Message{
 			Role:    "user",
@@ -780,6 +795,28 @@ type model struct {
 
 	Size Size
 }
+
+var Errorf = stackerr.Errorf
+
+func (m *model) Reconfig(fn func(e *mllm.E, ocfg *orchard.Config) (string, error)) tea.Model {
+	msg, err := fn(&m.ocfg.E, m.ocfg)
+	if msg != "" && err != nil {
+		return m.WithError(Errorf("%s %w", msg, err))
+	}
+	if err != nil {
+		return m.WithError(Errorf("%w", err))
+	}
+	hdr := slices.Collect(maps.Keys(m.ocfg.E.Headers))
+	if msg != "" {
+		msg += "\n"
+	}
+	after := ""
+	if len(hdr) != 0 {
+		after = "\nHeaders are configured: " + strings.Join(hdr, ",")
+	}
+	return m.WithTextMessage(msg + "Current config:\n\n" + ncode.JSONString(m.ocfg) + after)
+}
+
 type Size struct {
 	tea.WindowSizeMsg
 	At    time.Time

@@ -1,6 +1,6 @@
 GIT_TAG := $(shell git tag | sort -V | tail -n 1)
 GIT_COMMIT := $(shell git rev-parse HEAD)
-XLDFLAGS=-X main.version=${GIT_TAG} -X main.gitcommit=${GIT_COMMIT}
+XLDFLAGS=-X main.version=${GIT_TAG} -X main.gitcommit=${GIT_COMMIT} -X 'main.buildtime=$$(date)'
 XGOFLAGS=-v -trimpath
 build:
 	go build ${XGOFLAGS} -ldflags="${XLDFLAGS}" -v -o bin/ ./...

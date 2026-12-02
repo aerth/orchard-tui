@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -92,6 +93,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	}
+	argc := len(args)
 	switch args[0] {
 	default:
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
@@ -124,6 +126,8 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "version":
 		return m.printf("%s %s", version, gitcommit), nil
+	case "buildinfo":
+		return m.printf("%s", buildtime), nil
 	case "approve", "deny":
 		if len(args) != 2 {
 			return m.WithError(fmt.Errorf("need ID to approve")), nil
@@ -152,7 +156,27 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		orchard.GetDefaults().Think = m.ocfg.Think // TODO: remove
 		return m.WithTextMessage(fmt.Sprintf("current think is now: %v", m.ocfg.Think)), nil
-
+	case "model":
+		if argc == 1 {
+			return m.printf("current model: %v", m.ocfg.E.Model), nil
+		}
+		return m.Reconfig(func(e *mllm.E, ocfg *orchard.Config) (string, error) {
+			e.Model = args[1]
+			return "", nil
+		}), nil
+	case "host":
+		if argc == 1 {
+			return m.printf("current host: %v", m.ocfg.E.Host.Host), nil
+		}
+		return m.Reconfig(func(e *mllm.E, ocfg *orchard.Config) (string, error) {
+			u, err := url.Parse(args[1])
+			if err != nil {
+				return "", Errorf("invalid url: %w", err)
+			}
+			e.Host = *u
+			e.Headers = nil
+			return "headers have been reset. please use /key or /envfile if needed", nil
+		}), nil
 	case "hide":
 		if len(args) != 2 {
 			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", mllm.HideThink, mllm.HideToolCalls, rendering.HideToolOut, mllm.HideUsageStats)), nil
@@ -225,14 +249,14 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			return m.WithTextMessage("Compacted"), nil*/
 	case "role": // used in [startGen]
 		if len(args) == 1 {
-			return m.WithTextMessage("Current role: " + global.role), nil
+			return m.WithTextMessage("Current role: " + m.ocfg.Role), nil
 		}
 		name, err := roles.ReadRole(args[1])
 		if err != nil {
 			return m.WithError(err), nil
 		}
-		global.role = name
-		return m.WithTextMessage("Current role: " + global.role), nil
+		m.ocfg.Role = name
+		return m.WithTextMessage("Current role: " + m.ocfg.Role), nil
 	case "clear":
 		m.convo = make(mllm.ChatMessages, 0, 10000)
 		m.messages = make([]string, 0, 10000)

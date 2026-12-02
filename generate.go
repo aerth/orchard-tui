@@ -28,7 +28,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		return
 	}
 	ctx, global.cancelGen = context.WithCancelCause(ctx)
-	// create row for the new user message
+	// create row for the new user message. all other messages are stored by orchard loop
 	if e.DB != nil {
 		if err := e.DB.Create(ctx, &actualconvo[len(actualconvo)-1]); err != nil {
 			slog.Error("create db row", "err", err)
@@ -44,9 +44,9 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		if err := collector.Handler(cr); err != nil {
 			return err
 		}
-		if collector.Done || collector.Usage != nil {
-			go global.SendFunc(collector)
-			//		collector = mllm.ChatResponse{}
+		if collector.Done {
+			go global.SendFunc(collector)   // send full
+			collector = mllm.ChatResponse{} // reset for next turn of this run
 		}
 		return nil
 	})

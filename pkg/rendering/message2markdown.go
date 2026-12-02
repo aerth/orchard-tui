@@ -78,9 +78,9 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 		}
 	}
 	if !mllm.HideUsageStats {
-		if cm.Usage != nil && cm.Timings != nil {
+		if cm.Usage != nil && cm.Timings != nil { // TODO: ollama /v1 has no timings...
 			buf.WriteString("\n\n")
-			buf.WriteString(indent(italicMarkdown(mllm.NewStats(*cm.Usage, *cm.Timings).SummaryString()), 2))
+			buf.WriteString(indent(italicMarkdown(mllm.NewStats(cm.Usage, cm.Timings).SummaryString()), 2))
 			buf.WriteString("\n")
 			if cm.Usage.TotalTokens != nil {
 				fmt.Fprintf(&buf, "  *total count:          %d tokens*\n", *cm.Usage.TotalTokens)

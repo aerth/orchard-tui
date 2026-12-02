@@ -56,16 +56,16 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 		return nil
 	}
 	//e.FinishHook = pending.Finish
-	if global.role != "" {
-		role, err := roles.ReadRole(global.role)
+	if e.Role != "" {
+		roleBody, err := roles.ReadRole(e.Role)
 		if err != nil {
 			slog.Error("error streaming", "err", err)
 			go global.SendFunc(err)
 		}
-		e.PromptSuffix = role
+		e.PromptSuffix = roleBody
 	}
 
-	// for page4
+	// for page4 to show the most recent system prompt
 	e.PreTextHookEditP2 = func(ctx context.Context, convo mllm.ChatMessages) (mllm.ChatMessages, error) {
 		go global.SendFunc(SystemMessageUpdate(convo[0].Content))
 		return convo, nil
