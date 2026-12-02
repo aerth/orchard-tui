@@ -1,0 +1,45 @@
+version: 2
+
+project_name: orchard-tui
+builds:
+  - env:
+      - CGO_ENABLED=1
+    goos:
+      - linux
+    goarch:
+      - amd64
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+    flags:
+      - -v
+      - -trimpath
+    main: ./
+    binary: orchard-tui
+    tool: "go"
+
+nfpms:
+  - maintainer: CI <placeholder@example.com>
+    description: Orchard AI agent Chat Interface (TUI, sqlite)
+    homepage: https://github.com/aerth/orchard-tui
+    license: MIT
+    formats:
+      - deb
+      - archlinux
+      - rpm
+      - apk
+    recommends:
+      - jq
+      - sqlite
+      - sqlitebrowser
+      - batcat
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^testdata:"
