@@ -261,6 +261,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		m.convo = make(mllm.ChatMessages, 0, 10000)
 		m.messages = make([]string, 0, 10000)
 		m.startAt = 0
+		m.latestRenderedIndex = 0
 		m.renderConvo(true)
 		if m.ocfg.DB != nil {
 			// TODO: log etc
