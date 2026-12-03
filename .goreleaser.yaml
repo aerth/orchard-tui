@@ -33,6 +33,9 @@ nfpms:
       - sqlite
       - sqlitebrowser
       - batcat
+      - bat
+      - html2text
+      - curl
 
 checksum:
   name_template: "checksums.txt"
