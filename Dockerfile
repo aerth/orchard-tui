@@ -5,7 +5,6 @@ RUN useradd username
 RUN mkdir -p /home/username && chown 1000:1000 /home/username
 RUN mkdir /src && chown 1000:1000 /src
 COPY ./tmp/otools /home/username/src/otools
-RUN mv -t /home/username/src/otools/disabled /home/username/src/otools/toolboxes/web
 RUN chown -R 1000:1000 /home/username
 # cache above
 COPY ./bin/orchard-tui /bin/
