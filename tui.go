@@ -633,14 +633,14 @@ func (m *model) UpdateViewport(msg any, key string) (tea.Model, tea.Cmd) {
 	case struct{}:
 		m.viewport, _ = m.viewport.Update(msg)
 		m.mkview()
-		return m, nil
+		return *m, nil
 	}
 	typ, _, _ := strings.Cut(fmt.Sprintf("%T", msg), ".")
 	switch typ {
 	case "tea", "cursor": // mouse cursor events
 		m.viewport, _ = m.viewport.Update(msg)
 		m.mkview()
-		return m, nil
+		return *m, nil
 	}
 	slog.Error("should not have sent", "typ", fmt.Sprintf("%T", msg), "x", key)
 	return *m, nil
