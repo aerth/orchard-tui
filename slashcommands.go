@@ -16,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/mostly/ncode"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
@@ -164,6 +165,23 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			e.Model = args[1]
 			return "", nil
 		}), nil
+	case "list":
+		if len(args) == 1 {
+			return m.WithTextMessage("Usage: /list [models|roles|jobs]"), nil
+		}
+		switch args[1] {
+		case "models":
+			j, _ := m.ocfg.E.ListModels()
+			return m.WithTextMessage("response /v1/models:\n" + wrapjson(j.IDS())), nil
+		case "roles":
+			j := roles.List()
+			return m.WithTextMessage("Current Jobs:\n" + wrapjson(j)), nil
+		case "jobs":
+			j := bgjobs.ListJobs()
+			return m.WithTextMessage("Current Jobs:\n" + wrapjson(j)), nil
+		default:
+			return m.printf("unknown list type: %v", args[1]), nil
+		}
 	case "host":
 		if argc == 1 {
 			return m.printf("current host: %v", m.ocfg.E.Host.Host), nil
@@ -179,22 +197,22 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}), nil
 	case "hide":
 		if len(args) != 2 {
-			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", mllm.HideThink, mllm.HideToolCalls, rendering.HideToolOut, mllm.HideUsageStats)), nil
+			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", mllm.Defaults.HideThink, mllm.Defaults.HideToolCalls, rendering.HideToolOut, mllm.Defaults.HideUsageStats)), nil
 		}
 		switch args[1] {
 		default:
 			return m.WithTextMessage("usage: /hide [think|calls|toolout|usage] to toggle display"), nil
 		case "think":
-			mllm.HideThink = !mllm.HideThink
+			mllm.Defaults.HideThink = !mllm.Defaults.HideThink
 			m.renderConvo(true)
 		case "calls":
-			mllm.HideToolCalls = !mllm.HideToolCalls
+			mllm.Defaults.HideToolCalls = !mllm.Defaults.HideToolCalls
 			m.renderConvo(true)
 		case "toolout":
 			rendering.HideToolOut = !rendering.HideToolOut
 			m.renderConvo(true)
 		case "usage":
-			mllm.HideUsageStats = !mllm.HideUsageStats
+			mllm.Defaults.HideUsageStats = !mllm.Defaults.HideUsageStats
 			m.renderConvo(true)
 		}
 
@@ -320,4 +338,9 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m.UpdateViewport(nil, "")
 
 	}
+}
+
+func wrapjson(j any) string {
+	js := ncode.JSONString(j)
+	return "```\n" + js + "\n```\n"
 }

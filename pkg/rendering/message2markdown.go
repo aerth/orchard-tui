@@ -30,8 +30,8 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Role == "tool" && HideToolOut {
 		return ""
 	}
-	if cm.Role == "tool" && mllm.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.TruncateLogToolOutChars {
-		cm.Content = cm.Content[:mllm.TruncateLogToolOutChars]
+	if cm.Role == "tool" && mllm.Defaults.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.Defaults.TruncateLogToolOutChars {
+		cm.Content = cm.Content[:mllm.Defaults.TruncateLogToolOutChars]
 	}
 
 	if cm.Role != "" && cm.Role != "assistant" {
@@ -59,7 +59,7 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	//_ = mllm.NewHandlerOut(&buf, "", "").HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
 
 	// new: do it here
-	if !mllm.HideThink && cm.Reasoning != "" {
+	if !mllm.Defaults.HideThink && cm.Reasoning != "" {
 		buf.WriteString("\n")
 		buf.WriteString(italicMarkdown(cm.Reasoning))
 		buf.WriteString("\n")
@@ -67,7 +67,7 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Content != "" {
 		buf.WriteString(cm.Content)
 	}
-	if !mllm.HideToolCalls {
+	if !mllm.Defaults.HideToolCalls {
 		for _, v := range cm.ToolCalls {
 			buf.WriteString("\ntool call\n```json\n")
 			//	_ = mllm.ToolWriter(&buf, v)
@@ -77,7 +77,7 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 			buf.WriteString("\n```\n")
 		}
 	}
-	if !mllm.HideUsageStats {
+	if !mllm.Defaults.HideUsageStats {
 		if cm.Usage != nil && cm.Timings != nil { // TODO: ollama /v1 has no timings...
 			buf.WriteString("\n\n")
 			buf.WriteString(indent(italicMarkdown(mllm.NewStats(cm.Usage, cm.Timings).SummaryString()), 2))

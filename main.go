@@ -40,6 +40,7 @@ import (
 	"github.com/aerth/orchard/pkg/compactor"
 	"github.com/aerth/orchard/pkg/orchardenv"
 	"github.com/aerth/orchard/pkg/orchardyml"
+	"github.com/aerth/orchard/pkg/systemprompts"
 	"github.com/aerth/orchard/pkg/toolboxes"
 	"gorm.io/gorm"
 )
@@ -358,8 +359,8 @@ func main2(nowFlag, smoketest bool) error {
 	ocfg.DB = global.gdbx
 	ocfg.Toolbox = tools
 	ocfg.PromptSuffix = "We are in a TUI that renders markdown nicely for the user."
-	ocfg.SystemPromptFunc = func(sc orchard.StateConfig) (string, error) { // nolint:all
-		s, err := ocfg.DefaultSystemPrompt(sc)
+	ocfg.SystemPromptFunc = func(i int, sc systemprompts.StateConfig, pp systemprompts.PromptPackage) (string, error) { // nolint:all
+		s, err := systemprompts.DefaultSystemPrompt(i, sc, pp)
 		if err != nil {
 			return s, err
 		}
@@ -477,7 +478,7 @@ func main2(nowFlag, smoketest bool) error {
 			return ErrConfig
 		}
 	}
-	if !smoketest && !mllm.Quiet {
+	if !smoketest && !mllm.Defaults.Quiet {
 		// log stuff
 		logfilename := "/tmp/orchard.json.log"
 		logfile, err := os.OpenFile(logfilename, os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o600)
@@ -586,15 +587,9 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 	client.Toolbox = nil
 	client.E.StreamWriter.Writer = w
 	client.E.StreamWriter.ThinkWriter = w
-	s, err := client.SystemPrompt(client.StateConfig)
-	if err != nil {
-		return stackerr.Errorf("%w", err)
-	}
-	if len(s) == 0 {
-		return stackerr.Errorf("no prompt template")
-	}
-	_, err = client.E.Generate(ctx, s,
-		"Create a (very) short greeting for the user, as a robot from a different solar system. "+
+	_, err := client.E.Generate(ctx, " ",
+		"You are a greeter for Orchard AI system. "+
+			"Create a (very) short greeting for the user, as a robot from a different solar system. "+
 			"In it, the user should be told to press the ENTER key "+
 			"to begin using the Orchard AI Agent system. Markdown OK. "+
 			"No filler text, your output will be used directly. No fencing or preamble.", false)

@@ -293,9 +293,17 @@ func (m *model) initialize() {
 
 // Init see [model.View]
 func (m model) Init() tea.Cmd {
+	wd, _ := os.Getwd()
+	x := m.ocfg.Think
+	str := fmt.Sprintf("%v", x)
+	if x == nil {
+		str = "(default)"
+	}
 	return tea.Batch(textarea.Blink,
 		tuilite.SendMessage(tuilite.TickMsg{D: time.Second}),
-		tuilite.SendMessage(fmt.Sprintf("Model: %s", m.ocfg.E.Model)))
+		tuilite.SendMessage(fmt.Sprintf(
+			"Welcome:\n Model: %s\n  Provider: %s\n  Think: %q\n  Working Dir: %s",
+			m.ocfg.E.Model, m.ocfg.E.Host.Host, str, wd)))
 }
 
 // Update see [model.View] and [model.Init]
@@ -316,9 +324,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		if len(key) == 1 || key == "backspace" {
-			var cmd tea.Cmd
-			m.textarea, cmd = m.textarea.Update(msg)
-			return m, cmd
+			return m.UpdateTextarea(msg)
 		}
 	case tea.MouseWheelMsg: // scroll mouse
 		if msg.String() != "wheeldown" {
@@ -677,7 +683,7 @@ func (m *model) UpdateTextarea(msg any) (tea.Model, tea.Cmd) {
 		if newVP >= 0 {
 			slog.Debug("resizing viewport due to textarea", "newvp", newVP, "h1", h, "h2", h2)
 			m.viewport.SetHeight(newVP)
-			m.viewport.Update(struct{}{})
+			m.UpdateViewport(struct{}{}, "")
 			cmds = append(cmds, func() tea.Msg { return struct{}{} })
 		} else {
 			slog.Error("input area big", "height", h, "h2", h2, "vp", newVP, "lines", lipgloss.Height(m.viewport.View()))

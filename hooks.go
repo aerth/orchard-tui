@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/orchard"
@@ -18,7 +19,7 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 	e.PreTextHook = pending.PreText
 	e.NonTextHook = pending.NonText
 	// simple pre-request updates the mostRecentRequest page
-	e.E.PreRequest = func(request *mllm.ChatRequest) error {
+	e.E.PreRequest = func(_ uuid.UUID, request *mllm.ChatRequest) error {
 		if request == nil {
 			return nil
 		}
