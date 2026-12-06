@@ -285,6 +285,12 @@ func (m *model) initialize() {
 		}.ToThreadMessage("", m.ocfg.E.ThreadID), "")
 		m.renderConvo(false)
 	}
+	if len(m.convo) != 0 {
+		if top := m.convo.TopRole("assistant"); top.Usage.TotalTokens != nil {
+			m.mostRecentResponse = &mllm.ChatResponse{}
+			m.mostRecentResponse.Usage = top.Usage
+		}
+	}
 	m.viewport.GotoBottom()
 	if m.textarea.Length() == 0 {
 		m.textarea.InsertString(randomPrompt())
