@@ -592,7 +592,7 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 	client.Toolbox = nil
 	client.E.StreamWriter.Writer = w
 	client.E.StreamWriter.ThinkWriter = w
-	_, err := client.E.Generate(ctx, " ",
+	_, err := client.E.Single(ctx, " ",
 		"You are a greeter for Orchard AI system. "+
 			"Create a (very) short greeting for the user, as a robot from a different solar system. "+
 			"In it, the user should be told to press the ENTER key "+
