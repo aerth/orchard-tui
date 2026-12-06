@@ -95,7 +95,7 @@ func Styles(hasDarkBG bool) (ansi.StyleConfig, ansi.StyleConfig) {
 	//customStyle.CodeBlock.Margin = new(uint(2))
 	//customStyle.Document.Margin = new(uint(0))
 	//customStyle.DefinitionList.Indent = new(uint(2))
-	customStyle.Document.Suffix = "─────────" + resetcode
+	customStyle.Document.Prefix = resetcode + "─────────\n"
 	Style1, Style2 = customStyle, altStyle
 	return customStyle, altStyle
 }

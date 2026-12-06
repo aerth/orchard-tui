@@ -45,17 +45,25 @@ func ToggleMdRend(hasDarkBG bool, widthMaybe int) {
 
 // UpdateWidth swaps out the renderer
 func UpdateWidth(hasDarkBG bool, n int) {
-	if mdrend == nil {
-		if oldrend.Width == n {
+	if oldrend == nil && mdrend == nil {
+		mdrend = tuilite.NewRenderer(hasDarkBG, n)
+		oldrend = nil
+		return
+	}
+	if oldrend != nil {
+		if mdrend == nil && oldrend.Width == n {
 			return
 		}
+		oldrend.Width = n
 		oldrend = tuilite.NewRenderer(hasDarkBG, n)
-		return
 	}
-	if mdrend.Width == n {
-		return
+	if mdrend != nil {
+		if oldrend == nil && mdrend.Width == n {
+			return
+		}
+		mdrend.Width = n
+		mdrend = tuilite.NewRenderer(hasDarkBG, n)
 	}
-	mdrend = tuilite.NewRenderer(hasDarkBG, n)
 }
 
 var resetcode = "\x1b[0m" // TODO: same as ? lipgloss.NewStyle().Background(lipgloss.NoColor{}).Render(" ")
@@ -114,7 +122,10 @@ func firstLineOnly(s string) string {
 }
 
 func SetMdRend(hasDarkBG bool, width int) *tuilite.MarkdownRenderer {
-	if width == 0 {
+	if width == 0 && mdrend != nil {
+		width = mdrend.Width
+	}
+	if width != 0 {
 		mdrend = nil
 		return nil
 	}

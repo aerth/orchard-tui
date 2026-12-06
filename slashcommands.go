@@ -285,7 +285,8 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			// TODO: log etc
 			_, _ = m.ocfg.DB.Where("thread = ?", m.threadID).Delete(context.TODO())
 		}
-		return m, nil
+		wd, _ := os.Getwd()
+		return m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think)
 
 	case "list_jobs":
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil

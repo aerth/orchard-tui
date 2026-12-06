@@ -206,7 +206,7 @@ func (m model) View() tea.View {
 }
 
 const (
-	pl1 = "Send a message. Press Ctrl+Q to quit. Shift+Tab to toggle markdown. Try /help"
+	pl1 = "Send a message. Ctrl+Q to quit. Shift+Tab to toggle markdown. Try /help"
 	pl2 = "Waiting for agent... Press Ctrl+C to halt this run."
 )
 
@@ -300,16 +300,22 @@ func (m *model) initialize() {
 // Init see [model.View]
 func (m model) Init() tea.Cmd {
 	wd, _ := os.Getwd()
-	x := m.ocfg.Think
+	return tea.Batch(textarea.Blink,
+		tea.RequestBackgroundColor,
+		tuilite.SendMessage(tuilite.TickMsg{D: time.Second}),
+		newInitMessage(m.ocfg.E, wd, m.ocfg.Think),
+	)
+}
+
+func newInitMessage(e mllm.E, wd string, think any) tea.Cmd {
+	x := think
 	str := fmt.Sprintf("%v", x)
 	if x == nil {
 		str = "(default)"
 	}
-	return tea.Batch(textarea.Blink,
-		tuilite.SendMessage(tuilite.TickMsg{D: time.Second}),
-		tuilite.SendMessage(fmt.Sprintf(
-			"Welcome:\n Model: %s\n  Provider: %s\n  Think: %q\n  Working Dir: %s",
-			m.ocfg.E.Model, m.ocfg.E.Host.Host, str, wd)))
+	return tuilite.SendMessage(fmt.Sprintf(
+		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %q\n  Working Dir: %s",
+		e.Model, e.Host.Host, str, wd))
 }
 
 // Update see [model.View] and [model.Init]
@@ -330,7 +336,14 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		if len(key) == 1 || key == "backspace" {
-			return m.UpdateTextarea(msg)
+			h := m.textarea.Height()
+			var cmd tea.Cmd
+			m.textarea, cmd = m.textarea.Update(msg)
+			h2 := m.textarea.Height()
+			if h2 != h {
+				m.resizer(false)
+			}
+			return m, cmd
 		}
 	case tea.MouseWheelMsg: // scroll mouse
 		if msg.String() != "wheeldown" {
@@ -453,9 +466,9 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.PasteMsg:
 		m.textarea.InsertString(msg.Content)
-		return m.UpdateTextarea(struct{}{})
-	case tea.PasteEndMsg:
 		return m, nil
+	case tea.PasteEndMsg:
+		return m.UpdateTextarea(struct{}{})
 	case uistream.NewAppendMessage: // toolouts, or blank assistant
 		slog.Info("got append message", "role", msg.Role, "aux", msg.Aux != nil)
 		m.appendConvoMessage(mllm.ChatMessage(msg), "")
@@ -541,7 +554,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "shift+enter":
 			m.textarea.InsertRune('\n')
-			return m.UpdateTextarea(struct{}{})
+			return m.UpdateBoth()
 		case "shift+tab":
 			rendering.ToggleMdRend(m.hasDarkBG, m.Size.Width)
 			m.syncpage()
@@ -660,9 +673,10 @@ func (m *model) UpdateViewport(msg any, key string) (tea.Model, tea.Cmd) {
 
 func (m *model) UpdateBoth() (tea.Model, tea.Cmd) {
 	msg := struct{}{}
-	_, cmd2 := m.UpdateTextarea(msg)
+	var cmd tea.Cmd
+	_, cmd = m.UpdateTextarea(msg)
 	_, _ = m.UpdateViewport(msg, "") // cmd is always nil
-	return *m, cmd2
+	return m, cmd
 }
 
 func (m *model) UpdateTextarea(msg any) (tea.Model, tea.Cmd) {
@@ -680,33 +694,24 @@ func (m *model) UpdateTextarea(msg any) (tea.Model, tea.Cmd) {
 		m.textarea, cmd = m.textarea.Update(msg)
 		return *m, cmd
 	}
-	h := m.textarea.Height()
 	var cmd tea.Cmd
+	h1 := m.textarea.Height()
 	m.textarea, cmd = m.textarea.Update(msg)
-	cmds := []tea.Cmd{cmd}
-	if h2 := m.textarea.Height(); h2 != h {
-		newVP := m.Size.Height - 1 - h2
-		if newVP >= 0 {
-			slog.Debug("resizing viewport due to textarea", "newvp", newVP, "h1", h, "h2", h2)
-			m.viewport.SetHeight(newVP)
-			m.UpdateViewport(struct{}{}, "")
-			cmds = append(cmds, func() tea.Msg { return struct{}{} })
-		} else {
-			slog.Error("input area big", "height", h, "h2", h2, "vp", newVP, "lines", lipgloss.Height(m.viewport.View()))
-		}
+	_, isrefresh := msg.(struct{})
+	if m.textarea.Height() != h1 || isrefresh {
+		m.resizer(false)
 	}
-	return *m, tea.Batch(cmds...)
+	return *m, tea.Batch(cmd)
 }
 
 func (m *model) resizer(full bool) {
 	slog.Debug("resizing", "full", full, "size", m.Size)
 	t1 := time.Now()
-	m.viewport.SetWidth(m.Size.Width)
-	m.textarea.SetWidth(m.Size.Width)
-
+	m.viewport.SetWidth(m.Size.Width - m.SidebarWidth)
+	m.textarea.SetWidth(m.Size.Width - m.SidebarWidth)
 	ta := m.textarea.Height()
 	slog.Info("resizer", "win", m.Size.Height, "ta", ta, "vp", m.Size.Height-1-ta, "msize", m.Size)
-	m.viewport.SetHeight(m.Size.Height - 1 - ta)
+	m.viewport.SetHeight(m.Size.Height - 1 - ta - 0)
 	if d := time.Since(t1); d > time.Millisecond*600 {
 		slog.Warn("slow resize before UpdateWidth", "d", d.String()) // nope
 	}
@@ -744,11 +749,11 @@ func NewViewport() viewport.Model {
 			return fmt.Sprintf("%03d/%03d%c", gc.Index+1, gc.TotalLines, c[gc.Soft])
 		}
 	}
-	if mllm.DefaultThread == uuid.Nil() {
+	if mllm.Defaults.Thread == uuid.Nil() {
 		slog.Error("nil thread ID is not yet supported, pick different one") // TODO: nil threadID causes issues somewhere for now
 		return vp
 	} else {
-		slog.Info("welcome thread", "id", mllm.DefaultThread)
+		slog.Info("welcome thread", "id", mllm.Defaults.Thread)
 	}
 	return vp
 }
@@ -757,10 +762,16 @@ func NewTextarea() textarea.Model {
 	ta := textarea.New()
 	ta.Placeholder = pl1
 	ta.SetVirtualCursor(true)
+	st := ta.Styles()
+	st.Focused.CursorLine = lipgloss.NewStyle()
+	st.Cursor.Color = lipgloss.Color("8")
+	st.Focused.Text = lipgloss.NewStyle().Background(lipgloss.Color("0")).
+		Foreground(lipgloss.Color("8"))
+	st.Focused.Placeholder = st.Focused.Text
 	ta.Focus() // activate input textarea
-	ta.Prompt = "┃ "
+	//ta.Prompt = "┃ "
 	ta.CharLimit = 0
-	ta.MinHeight = 3
+	ta.MinHeight = 1
 	ta.DynamicHeight = true
 
 	// Remove cursor line styling
@@ -768,8 +779,9 @@ func NewTextarea() textarea.Model {
 	// s.Focused.CursorLine = lipgloss.NewStyle()
 	// ta.SetStyles(s)
 
-	ta.ShowLineNumbers = true
+	ta.ShowLineNumbers = false
 	ta.KeyMap.InsertNewline.SetEnabled(false)
+	ta.Focus()
 
 	return ta
 }
@@ -805,7 +817,8 @@ type model struct {
 	isblinking             bool
 	latestUpdate           any
 
-	Size Size
+	Size         Size
+	SidebarWidth int
 }
 
 var Errorf = stackerr.Errorf
