@@ -1,40 +1,47 @@
-# Slash Commands Help
+# Slash Commands
 
-This document outlines the available slash commands in the TUI.
+Use the following slash commands in the chat to perform various actions and manage your session.
 
-## General Commands
+## Commands
 
-- **/help**: Displays this help page.
-- **/version**: Shows the current version and git commit information.
-- **/cd <directory>**: Changes the current working directory.
-- **/clear**: Clears the current conversation and associated database entries for the thread.
+### General
+| Command | Description |
+| :--- | :--- |
+| `/help` | Display help information and keybindings. |
+| `/version` | Show the current version of the application. |
+| `/buildinfo` | Show the build time information. |
+| `/clear` | Clear the current conversation history and reset the session. |
+| `/undo [n]` | Undo the last `n` messages in the conversation. |
+| `/hide [think\|calls\|toolout\|usage]` | Toggle the visibility of specific output types (think, tool calls, tool output, or usage stats). |
+| `/debug` | Cycle through debug levels (0-2) to increase verbosity of information. |
+| `/load [file]` | Load content from a file and append it to the prompt suffix. |
+| `/skill [name]` | Add a skill (e.g., `/skill python`) or remove it (e.g., `/skill -python`). |
 
-## Conversation Management
+### Context & Configuration
+| Command | Description |
+| :--- | :--- |
+| `/model [name]` | Show the current model or switch to a different model. |
+| `/host [url]` | Show the current host or update it. (Note: headers are reset when updating host). |
+| `/role [name]` | Show the current role or switch to a different predefined role. |
+| `/think [true\|false]` | Toggle the "think" mode for the LLM. |
+| `/list [models\|roles\|jobs]` | List available models, roles, or active background jobs. |
+| `/list_jobs` | List all current background jobs. |
+| `/compact` | Start compressing the conversation history to manage context window usage. |
 
-- **/compact**: Compacts the conversation history.
-- **/undo <N>**: Undoes the last N messages in the conversation.
-- **/list_jobs**: Lists the current background jobs.
+### System & Execution
+| Command | Description |
+| :--- | :--- |
+| `!` | Prefix for shell commands (e.g., `!ls`). Executes the command in bash. |
+| `/cd [dir]` | Change the current working directory. |
+| `/attach [path]` | `/image [path]` | Attach a file/image for the next message. |
+| `/update` | Update the Orchard TUI to the latest version in the background. |
+| `/approve [id]` | Approve a pending request using the provided UUID. |
+| `/deny [id]` | Deny a pending request using the provided UUID. |
 
-## Role and Skill Management
+## Examples
 
-- **/role <role_name>**: Sets the current role for the session.
-- **/skill <name>**: Adds a new skill or removes an existing one.
-
-## Thinking & Debugging
-
-- **/think <value>**: Sets or toggles the 'think' mode (e.g., `true`/`false`).
-- **/hide <type>**: Toggles the display of various information:
-    - `/hide think`: Toggles the display of thinking process.
-    - `/hide calls`: Toggles the display of tool calls.
-    - `/hide toolout`: Toggles the display of tool output.
-    - `/hide usage`: Toggles the display of usage statistics.
-- **/debug**: Toggles the debug mode (cycling through debug settings).
-
-## Data & Prompt Management
-
-- **/load <file_path>**: Loads content from a specified file into the current prompt suffix.
-
-## Image & Approval Handling
-
-- **/attach <image_path> / /image <image_path>**: Adds a file as a pending attachment for the next message.
-- **/approve <ID> / /deny <ID>**: Approves or denies a pending request identified by its UUID.
+- **Shell Execution:** `!ls -la`
+- **Changing Directory:** `/cd ~/projects`
+- **Switching Models:** `/model gpt-4o`
+- **Clearing History:** `/clear`
+- **Viewing Jobs:** `/list jobs`

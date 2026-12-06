@@ -1,56 +1,46 @@
-# Flags
+# Orchard TUI Flags
 
-This document lists all available command-line flags for the TUI.
+Usage of `bin/orchard-tui`:
 
-## Available Flags
-
-*   **-C value**:
-    *   switch directory first
-*   **-change-dir string**:
-    *   change directory before anything (default "/home/username/src/orchard-tui")
-*   **-compact int**:
-    *   auto-compact convo after it grows to n messages (0 disable) (default 20)
-*   **-compact-toolout-size int**:
-    *   compact all tool outputs that are larger than n characters (0 disable) (default 1000)
-*   **-db string**:
-    *   path to sqlite db file (optional, for persistence. in-memory usage: "file::memory:?cache=shared")
-*   **-e string**:
-    *   use a different env file (or 'none') instead of ~/.config/orchard/env
-*   **-guardian-allow value**:
-    *   additional text to help bash guardian identify allowed commands, may be used multiple times
-*   **-hide-think**:
-    *   hide thinking when thinking is enabled
-*   **-hide-tools**:
-    *   hide tools, not recommended. prefer redirecting stderr
-*   **-host string**:
-    *   host URL ONLY if no env var
-*   **-limit-history int**:
-    *   limit history (convo) given to llm (default 20)
-*   **-limit-rounds int**:
-    *   limit rounds (turns) in the loop (-1 infinite) (default -1)
-*   **-log-level value**:
-    *   debug,info,warn,error
-*   **-model string**:
-    *   model ONLY if no env var
-*   **-no-bash**:
-    *   remove bash tool, only use toolboxes
-*   **-q**:
-    *   disable log
-*   **-require-confirm value**:
-    *   add one or comma/space-separated list of tools to be allowed but confirmation is needed. may be used multiple times.
-*   **-smoke**:
-    *   say hello, list tools available, and exit (no tool calling)
-*   **-temperature float**:
-    *   temperature (default 1)
-*   **-think value**:
-    *   think value, such as 'low' or 'none', this is **not checked** before sending to llm
-*   **-thread value**:
-    *   thread ID (if applicable)
-*   **-tool value**:
-    *   add one or comma/space-separated list of tools to be allowed. may be used multiple times.
-*   **-toolhook value**:
-    *   add tool hook (can be used multiple times) in format name:command, for example: "apply_patch_id:make lint"
-*   **-v**:
-    *   enable log
-*   **-version**:
-    *   show version info
+| Flag | Description |
+| :--- | :--- |
+| `-C value` | Switch directory first |
+| `-add-system value` | Add a file to the sticky system prompt |
+| `-bot-name string` | Bot name used in some places (default "Orchard") |
+| `-compact-at-length int` | Compress conversation after it grows to `n` messages (0 disable) |
+| `-compact-toolout-size int` | Compact all tool outputs that are larger than `n` characters (0 disable) (default 1000) |
+| `-db string` | Path to sqlite db file (optional, for persistence. In-memory usage: `file::memory:?cache=shared`) |
+| `-delete-thread value` | Rename current auto-thread to new uuid/name |
+| `-e string` | Use a different env file (or `none`) instead of `~/.config/orchard/env` |
+| `-guardian-allow value` | Additional text to help bash guardian identify allowed commands, may be used multiple times |
+| `-hide-think` | Hide thinking when thinking is enabled |
+| `-hide-tools int` | For printing, truncate tool output to this many chars. Negative = infinite, zero = hidden (default -1) |
+| `-hide-usage` | Hide usage when usage is enabled |
+| `-host string` | Host URL (ONLY if no env var) |
+| `-keep-alive int` | Keep-alive (default 0 does not send to api, use -1 for infinite) (default -1) |
+| `-limit-history int` | Limit history (convo) given to llm (default 1000) |
+| `-limit-rounds int` | Limit rounds (turns) in the loop (-1 infinite) (default -1) |
+| `-llm-ctx int` | LLM `num_ctx` (0 does not send to api) |
+| `-llm-seed int` | LLM seed if necessary (0 does not send to api. Omitted or -1 is likely 'random') (default -1) |
+| `-log-level value` | `debug`, `info`, `warn`, `error` |
+| `-model string` | Model (ONLY if no env var) |
+| `-no-bash` | Remove bash tool, only use toolboxes |
+| `-no-run` | Experimental: for external tool runner, use `--tool-fd` |
+| `-now` | Don't perform startup check |
+| `-placeholder string` | Placeholder on new conversation (default "random") |
+| `-plain` | Start with rendering off, making it easier to copy to clipboard (as if you pressed shift+tab) |
+| `-q` | Less logging |
+| `-rename-thread value` | Rename current auto-thread to new uuid/name |
+| `-require-confirm value` | Add one or comma/space-separated list of tools to be allowed but confirmation is needed. May be used multiple times. |
+| `-slow duration` | Sleep between turns (default 0 disabled) |
+| `-smoke` | Say hello, list tools available, and exit (no tool calling) |
+| `-temperature float` | Temperature, negative will use model default (default 1) |
+| `-think value` | Think value, such as 'low' or 'none' or 'false', this is **not validated** before sending to llm |
+| `-thread value` | Conversation thread ID (if applicable) |
+| `-tool value` | Add one or comma/space-separated list of tools to be allowed. May be used multiple times. |
+| `-toolhook value` | Add tool hook, a shell cmdline for after running tool by name. (Can be used multiple times) in format `toolname:commandline`. Use quotes. For example: `--toolhook "apply_patch_id:make lint"` or `--toolhook "all:make lint"` |
+| `-ui-fps value` | Max frames per second (UI) see also `ui-stream` (default 30) |
+| `-ui-stream value` | Frames per second (STREAM) |
+| `-user-name string` | User name used in some places |
+| `-v` | Enable log |
+| `-version` | Show version info |

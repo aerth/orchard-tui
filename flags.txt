@@ -1,48 +1,79 @@
+Usage of bin/orchard-tui:
   -C value
     	switch directory first
-  -change-dir string
-    	change directory before anything (default "/home/username/src/orchard-tui")
-  -compact int
-    	auto-compact convo after it grows to n messages (0 disable) (default 20)
+  -add-system value
+    	add a file to the sticky system prompt
+  -bot-name string
+    	bot name used in some places (default "Orchard")
+  -compact-at-length int
+    	compress conversation after it grows to n messages (0 disable)
   -compact-toolout-size int
     	compact all tool outputs that are larger than n characters (0 disable) (default 1000)
   -db string
     	path to sqlite db file (optional, for persistence. in-memory usage: "file::memory:?cache=shared")
+  -delete-thread value
+    	rename current auto-thread to new uuid/name
   -e string
     	use a different env file (or 'none') instead of ~/.config/orchard/env
   -guardian-allow value
     	additional text to help bash guardian identify allowed commands, may be used multiple times
   -hide-think
     	hide thinking when thinking is enabled
-  -hide-tools
-    	hide tools, not recommended. prefer redirecting stderr
+  -hide-tools int
+    	for printing, truncate tool output to this many chars. negative = infinite, zero = hidden (default -1)
+  -hide-usage
+    	hide usage when usage is enabled
   -host string
-    	host URL ONLY if no env var
+    	host URL (ONLY if no env var)
+  -keep-alive int
+    	keep-alive (default 0 does not send to api, use -1 for infinite) (default -1)
   -limit-history int
-    	limit history (convo) given to llm (default 20)
+    	limit history (convo) given to llm (default 1000)
   -limit-rounds int
     	limit rounds (turns) in the loop (-1 infinite) (default -1)
+  -llm-ctx int
+    	llm num_ctx (0 does not send to api)
+  -llm-seed int
+    	llm seed if necessary (0 does not send to api. omitted or -1 is likely 'random') (default -1)
   -log-level value
     	debug,info,warn,error
   -model string
-    	model ONLY if no env var
+    	model (ONLY if no env var)
   -no-bash
     	remove bash tool, only use toolboxes
-  -q	disable log
+  -no-run
+    	experimental: for external tool runner, use --tool-fd
+  -now
+    	dont perform startup check
+  -placeholder string
+    	placeholder on new conversation (default "random")
+  -plain
+    	start with rendering off, making it easier to copy to clipboard (as if you pressed shift+tab)
+  -q	less logging
+  -rename-thread value
+    	rename current auto-thread to new uuid/name
   -require-confirm value
     	add one or comma/space-separated list of tools to be allowed but confirmation is needed. may be used multiple times.
+  -slow duration
+    	sleep between turns (default 0 disabled)
   -smoke
     	say hello, list tools available, and exit (no tool calling)
   -temperature float
-    	temperature (default 1)
+    	temperature, negative will use model default (default 1)
   -think value
-    	think value, such as 'low' or 'none', this is **not checked** before sending to llm
+    	think value, such as 'low' or 'none' or 'false', this is **not validated** before sending to llm
   -thread value
-    	thread ID (if applicable)
+    	conversation thread ID (if applicable)
   -tool value
     	add one or comma/space-separated list of tools to be allowed. may be used multiple times.
   -toolhook value
-    	add tool hook (can be used multiple times) in format name:command, for example: "apply_patch_id:make lint"
+    	add tool hook, a shell cmdline for after running tool by name. (can be used multiple times) in format toolname:commandline. use quotes. for example: --toolhook "apply_patch_id:make lint" or --toolhook "all:make lint"
+  -ui-fps value
+    	max frames per second (UI) see also ui-stream (default 30)
+  -ui-stream value
+    	frames per second (STREAM)
+  -user-name string
+    	user name used in some places
   -v	enable log
   -version
     	show version info

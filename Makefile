@@ -3,6 +3,7 @@ GIT_COMMIT := $(shell git rev-parse HEAD)
 XLDFLAGS=-X main.version=${GIT_TAG} -X main.gitcommit=${GIT_COMMIT} -X 'main.buildtime=$$(date)'
 XGOFLAGS=-v -trimpath
 build:
+	@echo GOWORK=${GOWORK}
 	go build ${XGOFLAGS} -ldflags="${XLDFLAGS}" -v -o bin/ ./...
 	go test -c -v -o bin/ ./...
 	# compiled successfully! start with:
@@ -27,7 +28,7 @@ genhelpslash:
 genhelpkeybinds:
 	rm -f docs/helpkeybinds.md
 	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpkeybinds.md based on ./tui.go file. use nice markdown."
-genhelp: genhelpflags genhelpslash
+genhelp: gen genhelpflags genhelpslash
 
 docker:
 	test ! -d tmp/otools || git -C tmp/otools pull origin master
