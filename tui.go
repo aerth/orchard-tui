@@ -227,7 +227,7 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) tea.Model {
 		viewport:     NewViewport(),
 		err:          nil,
 		page:         1, // home page
-		threadID:     mllm.DefaultThread,
+		threadID:     mllm.Defaults.Thread,
 		ocfg:         &ocfg,
 		convo:        newconvo,
 		messages:     messages,

@@ -22,7 +22,7 @@ func Opendb(dbfile string) *gorm.DB {
 		time.Sleep(time.Second * 2)
 		return nil
 	}
-	slog.Info("opened db...", "thread", mllm.DefaultThread.String())
+	slog.Info("opened db...", "thread", mllm.Defaults.Thread.String())
 
 	if err := db.AutoMigrate(&mllm.ChatMessage{}); err != nil {
 		slog.Error("db migrations failed", "err", err)

@@ -33,7 +33,7 @@ func Flags(dbfile *string, smoketest *bool) {
 		builtintools.AddGuardPrompt(s)
 		return nil
 	})
-	mllm.DefaultFrom = "Orchard"
+	mllm.Defaults.From = "Orchard"
 	flag.Func("ui-fps", fmt.Sprintf("max frames per second (UI) see also ui-stream (default %d)", uifps), func(s string) error {
 		n, err := strconv.Atoi(s)
 		if err != nil {
@@ -56,7 +56,7 @@ func Flags(dbfile *string, smoketest *bool) {
 		uistream.Refresh = time.Second / time.Duration(n)
 		return nil
 	})
-	flag.StringVar(&mllm.DefaultFrom, "bot-name", mllm.DefaultFrom, "bot name used in some places")
+	flag.StringVar(&mllm.Defaults.From, "bot-name", mllm.Defaults.From, "bot name used in some places")
 	flag.StringVar(&global.Username, "user-name", global.Username, "user name used in some places")
 	flag.BoolFunc("no-bash", "remove bash tool, only use toolboxes", func(s string) error {
 		orchard.AllTools = nil

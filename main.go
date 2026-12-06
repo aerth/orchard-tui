@@ -27,6 +27,7 @@ import (
 	"uuid"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/godotenv"
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/mostly/stackerr"
@@ -301,8 +302,8 @@ func start(dbfile string, nowflag bool, smoketest bool) {
 		if err != nil {
 			log.Fatalf("getwd: %+v", err)
 		}
-		if mllm.DefaultThread == uuid.Nil() {
-			mllm.DefaultThread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
+		if mllm.Defaults.Thread == uuid.Nil() {
+			mllm.Defaults.Thread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
 		}
 		db := persistence.Opendb(dbfile) // open sqlite file
 		global.gdb = db
@@ -387,9 +388,9 @@ func main2(nowFlag, smoketest bool) error {
 
 		return s + "\n" + s2, nil
 	}
-	mllm.DefaultKeepAlive = -1
+	mllm.Defaults.KeepAlive = -1
 	if !isLocal(ocfg.E.Host.Host) {
-		mllm.DefaultKeepAlive = 0
+		mllm.Defaults.KeepAlive = 0
 	}
 	if len(orchard.Fns) != 0 {
 		for _, fn := range orchard.Fns {
@@ -509,6 +510,10 @@ func main2(nowFlag, smoketest bool) error {
 
 	// UI
 
+	go func() {
+		hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout) // slow
+		rendering.SetMdRend(hasDarkBG, 0)
+	}()
 	p := tea.NewProgram(initialModel(ocfg, convo), programOptions...)
 	if p == nil {
 		return fmt.Errorf("could not make tea program")
