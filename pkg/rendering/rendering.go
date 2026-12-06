@@ -70,11 +70,12 @@ var resetcode = "\x1b[0m" // TODO: same as ? lipgloss.NewStyle().Background(lipg
 
 // RenderSlicePair in place, fn may be nil for default switch
 func RenderSlicePair(atIndex int, convo mllm.ChatMessages, markdown []string, fn FormatterFunc) {
-	if len(convo) == 0 {
-		panic("no convo given to render")
-	}
 	if len(convo) != len(markdown) {
 		panic("mismatch size")
+	}
+	if len(convo) == 0 {
+		return
+		//panic("no convo given to render")
 	}
 	if fn == nil {
 		fn = FormatMessage

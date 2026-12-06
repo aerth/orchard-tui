@@ -292,6 +292,23 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil
 	case "undo":
 		n := 1
+		l := len(m.convo)
+		if l == 0 {
+			return m, nil
+		}
+		topReal := -1
+		for i := range m.convo {
+			if m.convo[l-1-i].Aux == nil {
+				topReal = l - 1 - i
+				break
+			}
+		}
+		if topReal != l-1 {
+			n += len(m.convo) - 1 - topReal
+		}
+		if topReal == -1 {
+			return m.WithError(fmt.Errorf("no messages to undo")), nil
+		}
 		if len(args) != 1 {
 			var err error
 			n, err = strconv.Atoi(args[1])
@@ -306,8 +323,12 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		if n >= len(m.convo) {
 			m.convo = nil
+			m.messages = nil
 		} else {
 			m.convo = m.convo[:len(m.convo)-n]
+			m.messages = m.messages[:len(m.messages)-n]
+			m.latestRenderedIndex = len(m.messages) - 1
+
 		}
 		m.renderConvo(true)
 		*m = m.WithTextMessage(fmt.Sprintf("undid %d messages now have %d", n, len(m.convo)))

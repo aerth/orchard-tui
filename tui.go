@@ -254,8 +254,9 @@ func (m *model) appendConvoMessage(cm mllm.ChatMessage, rendered string) {
 }
 
 var (
-	startup1 bool = os.Getenv("ORCHARD_NO_POPTOP") == "" // useful
-	startup2 bool = os.Getenv("ORCHARD_NO_RESUME") == "" // useful
+	startup1        bool = os.Getenv("ORCHARD_NO_POPTOP") == ""      // useful
+	startup2        bool = os.Getenv("ORCHARD_NO_RESUME") == ""      // useful
+	useRandomPrompt      = os.Getenv("ORCHARD_RANDOM_PROMPT") == "1" // does not reload
 )
 
 func reloadEnv() {
@@ -292,7 +293,7 @@ func (m *model) initialize() {
 		}
 	}
 	m.viewport.GotoBottom()
-	if m.textarea.Length() == 0 {
+	if useRandomPrompt && m.textarea.Length() == 0 {
 		m.textarea.InsertString(randomPrompt())
 	}
 }
@@ -605,7 +606,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			m.appendConvoMessage(*usermsg, "")
 			m.renderConvo(false)
 			m.textarea.Placeholder = pl2
-			m.textarea.Reset()
+			m.textarea.Reset() // TODO: reset after confirmed to have started
 			m.textarea.Blur()
 			go startGen(context.TODO(), *m.ocfg,
 				slices.DeleteFunc(
@@ -929,6 +930,9 @@ func (m *model) renderConvo(full bool) {
 		rendering.RenderSlicePair(0, m.convo, m.messages, rendering.FormatMessage)
 	} else {
 		l := len(m.convo)
+		if m.latestRenderedIndex >= l {
+			m.latestRenderedIndex = l - 1
+		}
 		rendering.RenderSlicePair(m.latestRenderedIndex, m.convo[m.latestRenderedIndex:],
 			m.messages[m.latestRenderedIndex:], rendering.FormatMessage)
 		m.latestRenderedIndex = l - 1
