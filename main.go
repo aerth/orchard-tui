@@ -246,17 +246,28 @@ func main() {
 }
 
 func loadEnv() {
-	// look in places for env
-	if global.envFile == "" { // set by '-e' flag
+	basename := "env"
+	if global.envFile == "none" { // -e flag
+		return
+	}
+	// -e foo => ~/.config/orchard/env.foo
+	if base := filepath.Base(global.envFile); base == global.envFile {
+		// its a base name such as 'dev' or 'testing' , becomes 'env.dev' or 'env.testing'
+		basename = "env." + base
+		global.envFile = ""
+	}
+
+	// resolve in usual places TODO: stat these in outsideworld package
+	if global.envFile == "" {
 		if _, ok := os.LookupEnv("XDG_CONFIG_HOME"); ok {
-			global.envFile = os.ExpandEnv("${XDG_CONFIG_HOME}/orchard/env")
+			global.envFile = os.ExpandEnv("${XDG_CONFIG_HOME}/orchard/" + basename)
 		} else if _, ok := os.LookupEnv("HOME"); ok {
-			global.envFile = os.ExpandEnv("${HOME}/.config/orchard/env")
-		} else if _, err := os.Stat("/etc/orchard/env"); err == nil {
-			global.envFile = os.ExpandEnv("/etc/orchard/env")
+			global.envFile = os.ExpandEnv("${HOME}/.config/orchard/" + basename)
+		} else if _, err := os.Stat("/etc/orchard/" + basename); err == nil {
+			global.envFile = os.ExpandEnv("/etc/orchard/" + basename)
 		}
 	}
-	// load missing env
+	// -e ./foo or -e /foo
 	if global.envFile != "" && global.envFile != "none" {
 		if err := godotenv.Load(global.envFile); err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
