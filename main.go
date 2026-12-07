@@ -32,6 +32,7 @@ import (
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
+	"github.com/aerth/orchard-tui/pkg/otui"
 	"github.com/aerth/orchard-tui/pkg/persistence"
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/skillfinder"
@@ -84,6 +85,8 @@ SOFTWARE.` +
 
 var warningmessage = "\n\n" + helpmode + "\n\n"
 
+var startMode = 0
+
 func init() {
 	welcomepage.SetWelcomeMessage(welcomemessage + "\n" + warningmessage)
 }
@@ -105,7 +108,7 @@ var global = struct {
 	gdb  *gorm.DB                               // for closer
 
 	lastsent  time.Time     // to buffer before sending to UI
-	SendFunc  func(tea.Msg) // [tea.Program.Send]
+	SendFunc  func(tea.Msg) // [tea.Program.Send] // BLOCKS, should use go routine
 	cancelGen func(error)   // cancel latest gen, replaced by [startGen]
 	envFile   string        // cmdline flag, may be 'none'
 	Username  string        // for orchard.Config
@@ -136,7 +139,7 @@ func slogReplace(groups []string, a slog.Attr) slog.Attr {
 	return a
 }
 
-var placeholder = "random"
+var placeholder = ""
 
 func randomPrompt() string {
 	if placeholder != "random" {
@@ -215,33 +218,37 @@ func runBashInfo() (string, error) {
 	return string(out), err
 }
 
+var (
+	dbfile    string
+	smoketest bool
+	nowflag   = os.Getenv("ORCHARD_NOW") == "1"
+)
+
 func main() {
 	mllm.DefaultOptions.Debug = 0
 	sloglvl.Set(slog.LevelDebug)
-	var dbfile string
-	var smoketest bool
+	log.SetFlags(0)
+
+	// pre-flag pre-dotenv yml load
 	if err := orchardyml.Load(); err != nil {
 		println(err.Error())
 		os.Exit(1)
 	}
-	nowflag := os.Getenv("ORCHARD_NOW") == "1"
-	flag.BoolVar(&nowflag, "now", nowflag, "dont perform startup check")
-	log.SetFlags(0)
+
+	// command-line flags
 	mllm.Flags()
 	compactor.Flags()
 	orchard.Flags(sloglvl)
 	orchard.UseFns = true
-	_ = toolboxes.BackgroundToolWrapFunc
 	orchard.ExtendedFlags()
 	Flags(&dbfile, &smoketest)
-	flag.StringVar(&placeholder, "placeholder", placeholder, "placeholder on new conversation")
-	flag.BoolFunc("plain", "start with rendering off, making it easier to copy to clipboard (as if you pressed shift+tab)", func(s string) error {
-		rendering.ToggleMdRend(false, 0)
-		return nil
-	})
+
+	// parse flags
 	flag.Parse() // orchard flags might change dir
-	withFps()
-	loadEnv()
+
+	// post-flags
+	withFps() // tui fps mode
+	loadEnv() // load ~/.config/orchard/env or other
 	start(dbfile, nowflag, smoketest)
 }
 
@@ -439,6 +446,7 @@ func main2(nowFlag, smoketest bool) error {
 			needsUpdate := false
 			if convo[i].MessageID == uuid.Nil() {
 				convo[i].MessageID = uuid.New()
+				slog.Warn("had to make message id")
 				needsUpdate = true
 			}
 			if username != "" && convo[i].From == "" && convo[i].Role != "system" {
@@ -525,7 +533,13 @@ func main2(nowFlag, smoketest bool) error {
 		hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout) // slow
 		rendering.SetMdRend(hasDarkBG, 0)
 	}()
-	p := tea.NewProgram(initialModel(ocfg, convo), programOptions...)
+
+	var p *tea.Program
+	if startMode == 0 {
+		p = tea.NewProgram(initialModel(ocfg, convo), programOptions...)
+	} else {
+		p = tea.NewProgram(otui.InitialModel(ocfg, convo), programOptions...)
+	}
 	if p == nil {
 		return fmt.Errorf("could not make tea program")
 	}
@@ -552,7 +566,11 @@ func main2(nowFlag, smoketest bool) error {
 				maincancel(err)
 				go p.Quit()               // should exit the program
 				<-time.After(time.Second) // wait for tea
-				p.Kill()                  // tea did not exit.
+				go func() {
+					<-time.After(time.Second) // wait for tea
+					os.Exit(1)
+				}()
+				p.Kill() // tea did not exit.
 				os.Exit(1)
 			}
 			global.cancelGen(err)
@@ -560,7 +578,7 @@ func main2(nowFlag, smoketest bool) error {
 			if time.Since(t1) > time.Second*3 {
 				slog.Debug("reset sig timer", "was", x)
 				x = 1
-			} else if x > 3 && time.Since(t1) < time.Second*10 {
+			} else if x > 2 && time.Since(t1) < time.Second*2 {
 				slog.Error("too many signals")
 				go global.SendFunc(tea.QuitMsg{})
 			}

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 )
@@ -45,7 +46,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 			return err
 		}
 		if collector.Done {
-			go global.SendFunc(collector)   // send full
+			go global.SendFunc(collector)   // send full for page 4 ([model.gotoPage4])
 			collector = mllm.ChatResponse{} // reset for next turn of this run
 		}
 		return nil
@@ -61,7 +62,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 	err := e.Run(ctx2, actualconvo)
 	if err != nil {
 		slog.Error("error streaming", "err", err)
-		go global.SendFunc(err)
+		go global.SendFunc(stackerr.Errorf("%w", err))
 		return
 	}
 	pending.Reset()

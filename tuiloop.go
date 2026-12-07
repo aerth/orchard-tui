@@ -1,0 +1,382 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"runtime/debug"
+	"slices"
+	"strings"
+	"time"
+	"uuid"
+
+	"charm.land/bubbles/v2/cursor"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/aerth/mostly/mllm"
+	"github.com/aerth/orchard-tui/pkg/rendering"
+	"github.com/aerth/orchard-tui/pkg/tuilite"
+	"github.com/aerth/orchard-tui/pkg/uistream"
+	"github.com/aerth/orchard/pkg/visions"
+)
+
+// View see [model.Update] [model.Init]
+func (m model) View() tea.View {
+	return m.viewPage()
+}
+
+// this ptr is a copy in [model.View] used by [model.viewPage]
+func (m *model) viewPage1() tea.View {
+	t1 := time.Now()
+	defer func() {
+		if d := time.Since(t1); d > time.Millisecond*10 {
+			slog.Warn("view is slow", "d", d.String())
+		}
+	}()
+	//m.viewport.SoftWrap = true
+	//m.viewport.FillHeight = false
+	//slog.Info("viewport", "size", len(viewportView))
+	var v tea.View
+	v.AltScreen = altScreen //!rendering.IsRaw()
+	v.WindowTitle = "Orchard AI"
+	v.MouseMode = tea.MouseModeCellMotion
+	viewportView := m.viewportView
+	if false {
+		v.Content = fmt.Sprintf("wow: %d != %d", lipgloss.Height(viewportView), lipgloss.Height(strings.Join(m.messages, "\n")))
+		return v
+	}
+	switch m.page {
+	default: // see [model.gotoPage2]
+		v.Content = viewportView + "\n Page:" + pages[m.page] + " - Press ctrl+1 to return to chat"
+		v.Cursor = nil
+	case 0, 1:
+		if len(m.messages) != len(m.convo) {
+			panic("oops")
+		}
+		rr := m.rr
+		v.Content = viewportView + "\n" + rr + m.textarea.View()
+		c := m.textarea.Cursor()
+		if c != nil {
+			c.Y += lipgloss.Height(viewportView)
+			if rr != "" {
+				c.Y += 1
+			}
+		}
+		v.Cursor = c
+	}
+	return v
+}
+
+// Update see [model.View] and [model.Init]
+func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
+	m.latestUpdate = msgIn
+	t1 := time.Now()
+	t2 := time.Now() // set below
+	typ := fmt.Sprintf("%T", msgIn)
+	defer func() {
+		if d := time.Since(t1); d > time.Second/2 {
+			slog.Warn("slow render", "d", d.String(), "typ", typ, "d2", time.Since(t2).String())
+		}
+	}()
+
+	if k, ok := msgIn.(tea.KeyPressMsg); ok && k.String() == "ctrl+q" {
+		return m, tea.Quit
+	}
+	if m.page == 5 {
+		return m.updatePage(msgIn)
+	}
+	m.isblinking = false
+	switch msg := msgIn.(type) {
+
+	case tea.KeyPressMsg: // keybinds
+		key := msg.String()
+		if len(key) == 1 || key == "backspace" {
+			h := m.textarea.Height()
+			var cmd tea.Cmd
+			m.textarea, cmd = m.textarea.Update(msg)
+			h2 := m.textarea.Height()
+			if h2 != h {
+				m.resizer(false)
+			}
+			return m, cmd
+		}
+	case tea.MouseWheelMsg: // scroll mouse
+		if msg.String() != "wheeldown" {
+			m.Stickybottom = false
+			//	} else {
+		} else {
+			m.Stickybottom = m.Stickybottom || m.viewport.AtBottom()
+		}
+		m2, cmd := m.UpdateViewport(msg, msg.String())
+		m = m2.(model)
+		if msg.String() == "wheeldown" {
+			m.Stickybottom = m.Stickybottom || m.viewport.AtBottom()
+		}
+		if m.Stickybottom {
+			m.viewport.GotoBottom()
+		}
+		//	slog.Info("mouse", "m", msg.Button, "k", msg.String(), "sticky", m.Stickybottom, "atbot", m.viewport.AtBottom())
+		return m2, cmd
+	case struct{}: // re-render full
+		slog.Warn("rerender request from elsewhere")
+		m.renderConvo(true)
+		return m.UpdateBoth()
+	}
+	t2 = time.Now()
+	switch msg := msgIn.(type) {
+	default:
+		if false {
+			if !strings.HasPrefix(typ, "tea.") && !strings.HasPrefix(typ, "cursor.") && !strings.HasPrefix(typ, "uv.") {
+				slog.Error("received unhandled event", "ev", msg, "typ", typ)
+			} else {
+				slog.Debug("received unhandled event", "ev", msg, "typ", typ)
+			}
+		}
+		return m.UpdateViewport(msg, "")
+	case tea.KeyboardEnhancementsMsg:
+		// skip log
+		return m, nil
+	case tuilite.TickMsg:
+
+		m.regenRR()
+		if !m.textarea.Focused() {
+			m.isblinking = !m.isblinking // for [model.View]
+		} else {
+			m.isblinking = false
+		}
+		if m.Size.Dirty {
+			m.resizer(true)
+			m.Size.At = time.Now()
+			m.Size.Dirty = false
+			//		slog.Info("found resize")
+		}
+		m.recentroles = m.convo[m.startAt:].Roles()
+		return m, tea.Batch(func() tea.Msg {
+			time.Sleep(msg.D)
+			msg.N++
+			msg.T = time.Now()
+			return msg
+		})
+	case tea.BackgroundColorMsg:
+		m.hasDarkBG = msg.IsDark()
+		if m.Size.Width != 0 {
+			rendering.SetMdRend(m.hasDarkBG, m.Size.Width)
+		}
+		slog.Info("background color discovered", "color", msg.String(), "dark", m.hasDarkBG)
+		return m, nil
+	case cursor.BlinkMsg:
+		return m.UpdateTextarea(msg)
+	case tea.EnvMsg, tea.ModeReportMsg:
+		// Textarea should also process cursor blinks.
+		return m.UpdateTextarea(msg)
+	case UnBlur:
+		m.textarea.Focus()
+		m.textarea.Placeholder = pl1
+		m.isblinking = false
+		return m.UpdateTextarea(msg)
+	case SystemMessageUpdate:
+		m.mostRecentSystemPrompt = string(msg)
+		return m, nil
+	case CompressedConvo:
+		newconvo := msg.M
+		slog.Warn("received a compressed convo", "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
+		if m.ocfg.DB != nil {
+			ctx := context.TODO()
+			n, err := m.ocfg.DB.Where("thread = ?", m.threadID).Delete(ctx)
+			if err != nil {
+				m = m.WithError(err)
+			}
+			slog.Info("deleted from db", "n", n, "thr", m.threadID)
+			m.WithTextMessage(string(debug.Stack()))
+			// TODO: compression should already db
+			//		for i := range newconvo {
+			//			if err := m.ocfg.DB.Create(ctx, &newconvo[i]); err != nil {
+			//				m = m.WithError(err)
+			//			}
+			//		}
+		}
+		m.WithTextMessage("The conversation has been compressed.")
+		m.startAt = len(m.convo)
+		m.convo = append(m.convo, mllm.ChatMessages(newconvo)...)         // compression
+		m.messages = append(m.messages, make([]string, len(newconvo))...) // compression
+		rendering.RenderSlicePair(m.startAt, m.convo[m.startAt:], m.messages[m.startAt:], rendering.FormatMessage)
+		m.WithTextMessage("Compressed.")
+		m.renderConvo(false)
+		return m, nil
+	case os.Signal:
+		slog.Info("signal received:", "sig", msg)
+		global.cancelGen(fmt.Errorf("received signal: %s", msg.String()))
+		return m, nil
+	case mllm.ChatResponse: // for debug page
+		m.mostRecentResponse = &msg
+		return m, nil
+	case mllm.ChatRequest: // for debug page
+		m.mostRecentRequest = &msg
+		return m, nil
+	case string:
+		return m.WithTextMessage(msg), nil
+	case error:
+		return m.WithError(msg), nil
+	case tea.PasteStartMsg:
+		return m, nil
+	case tea.PasteMsg:
+		m.textarea.InsertString(msg.Content)
+		return m, nil
+	case tea.PasteEndMsg:
+		return m.UpdateTextarea(struct{}{})
+	case uistream.NewAppendMessage: // toolouts, or blank assistant
+		slog.Info("got append message", "role", msg.Role, "aux", msg.Aux != nil)
+		m.appendConvoMessage(mllm.ChatMessage(msg), "")
+		m.renderConvo(false)
+		return m.UpdateBoth()
+	case uistream.Frag: // incoming assistant stream, fast
+		//l := len(m.convo)
+		m.isblinking = !m.isblinking // for [model.View]
+		if msg.Done {
+			m.isblinking = false
+			m.textarea.Focus()
+		}
+		if msg.ID == uuid.Nil() {
+			slog.Warn("nil message id found", "frag", msg)
+		}
+		at := m.convo.IndexOf(msg.ID)
+		if at < 0 {
+			slog.Error("frag convo", "convo", len(m.convo), "at", at, "want", msg.ID, "top", m.convo.Top().MessageID)
+			return m, nil
+		}
+		if msg.M.Usage != nil {
+			slog.Info("found a usage in ui frag", "u", msg.M.Usage, "was_nil", m.convo[at].Usage != nil)
+			m.convo[at].Usage = msg.M.Usage
+		}
+		if msg.M.Timings != nil {
+			m.convo[at].Timings = msg.M.Timings
+		}
+		m.convo[at].CreatedAt = time.Now()
+
+		if m.convo[at].IsBlank() || !msg.M.IsBlank() {
+			m.convo[at] = msg.M //m.convo[at].Add(msg.M)
+		}
+		m.renderConvo(false)
+		return m.UpdateBoth()
+	case tea.WindowSizeMsg:
+		m.Size.WindowSizeMsg = msg
+		old := m.Size.WindowSizeMsg
+		first := old.Width == 0 && old.Height == 0
+		d := time.Since(m.Size.At)
+		if first || d > time.Second/2 {
+			m.Size.At = time.Now()
+		}
+		m.Size.Dirty = true
+		return m, nil
+	case tea.MouseMotionMsg:
+		// TODO: wtf
+		return m, nil
+	case tea.KeyPressMsg: // keybinds
+		key := msg.String()
+		switch key {
+		case "ctrl+1": // TODO: other keybinds/ways to get to different pages
+			m.page = 1
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+2":
+			m.page = 2
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+3":
+			m.page = 3
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+4":
+			m.page = 4
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+5":
+			m.page = 5
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+x":
+			m.textarea.Reset()
+			return m.UpdateBoth()
+		case "ctrl+c", "esc":
+			// cancel gen first
+			global.cancelGen(fmt.Errorf("user pressed ctrl+c to cancel"))
+			// handle repeated ctrl+c to quit
+			select {
+			case cancelchan <- os.Interrupt: // send the keypress to channel as a signal
+			default:
+				return m, tea.Quit
+			}
+			return m.WithTextMessage("Cancelled (press a few more times to quit)"), nil
+		case "ctrl+q":
+			global.cancelGen(fmt.Errorf("user pressed ctrl+q to quit the interface"))
+			// fmt.Println(m.textarea.Value()) // if [tea.View.AltScreen] is on
+			return m, tea.Quit
+		case "shift+enter":
+			m.textarea.InsertRune('\n')
+			return m.UpdateBoth()
+		case "shift+tab":
+			rendering.ToggleMdRend(m.hasDarkBG, m.Size.Width)
+			m.syncpage()
+			return m.UpdateBoth()
+		case "down", "pgdown", "up", "pgup":
+			//		slog.Info("sent key to vp", "ke", key, "ypos", m.viewport.YPosition, "scroll", m.viewport.ScrollPercent())
+			return m.UpdateViewport(msg, key)
+		case "end":
+			m.viewport.GotoBottom()
+			m.Stickybottom = true
+			return m, nil
+		case "home":
+			if m.textarea.Column() > 0 {
+				return m.UpdateTextarea(msg)
+			}
+			m.Stickybottom = false
+			m.viewport.GotoTop()
+			return m.UpdateViewport(struct{}{}, key)
+
+		case "enter":
+			//		slog.Info("enter", "size_convo", len(m.convo), "top", m.convo.Top().Aux)
+			if !m.textarea.Focused() { // home page
+				m.textarea.Focus()
+				m.textarea.Placeholder = pl1
+				slog.Info("wasnt focused")
+				return m, nil
+			}
+			val := m.textarea.Value()
+			if strings.TrimSpace(val) == "" {
+				slog.Debug("was empty input")
+				return m, nil
+			}
+			if val[0] == '/' || val[0] == '!' || isCommandWord(val) {
+				m.textarea.Reset()
+				return m.SlashCommandHandler(val)
+			}
+			usermsg := mllm.Message{Role: "user", Content: val}.
+				ToThreadMessage(m.userName, m.threadID)
+			if err := visions.AttachImages(val, &usermsg.Message); err != nil {
+				return m.WithError(err), nil
+			}
+			if len(m.pendingAttachImages) != 0 {
+				if err := visions.AttachImagesPaths(m.pendingAttachImages, &usermsg.Message); err != nil {
+					return m.WithError(err), nil
+				}
+				m.pendingAttachImages = nil
+			}
+			m.appendConvoMessage(*usermsg, "")
+			m.renderConvo(false)
+			m.textarea.Placeholder = pl2
+			m.textarea.Reset() // TODO: reset after confirmed to have started
+			m.textarea.Blur()
+			go startGen(context.TODO(), *m.ocfg,
+				slices.DeleteFunc(
+					slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
+				&uistream.PendingStreamTUI{
+					From:   m.ocfg.E.From,
+					Thread: m.threadID,
+				})
+			return m.UpdateBoth()
+		default:
+			return m.UpdateTextarea(msg)
+		}
+	}
+}

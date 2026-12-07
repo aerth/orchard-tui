@@ -9,7 +9,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"uuid"
@@ -291,56 +290,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	case "list_jobs":
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil
 	case "undo":
-		n := 1
-		l := len(m.convo)
-		if l == 0 {
-			return m, nil
-		}
-		topReal := -1
-		for i := range m.convo {
-			if m.convo[l-1-i].Aux == nil {
-				topReal = l - 1 - i
-				break
-			}
-		}
-		if topReal != l-1 {
-			n += len(m.convo) - 1 - topReal
-		}
-		if topReal == -1 {
-			return m.WithError(fmt.Errorf("no messages to undo")), nil
-		}
-		if len(args) != 1 {
-			var err error
-			n, err = strconv.Atoi(args[1])
-			if err != nil {
-				m.WithError(err)
-				return m.UpdateViewport(nil, "")
-			}
-			if n < 1 || n > len(m.convo) {
-				m.WithError(fmt.Errorf("out of range"))
-				return m.UpdateViewport(nil, "")
-			}
-		}
-		if n >= len(m.convo) {
-			m.convo = nil
-			m.messages = nil
-		} else {
-			m.convo = m.convo[:len(m.convo)-n]
-			m.messages = m.messages[:len(m.messages)-n]
-			m.latestRenderedIndex = len(m.messages) - 1
-
-		}
-		m.renderConvo(true)
-		*m = m.WithTextMessage(fmt.Sprintf("undid %d messages now have %d", n, len(m.convo)))
-		*m = m.WithTextMessage(fmt.Sprintf("convo roles: %v", m.convo.TopN(10).Roles()))
-		if m.ocfg.DB != nil {
-			ctx := context.TODO()
-			if _, err := m.ocfg.DB.Where("thread = ? AND created_at > ?", m.threadID, m.convo.Top().CreatedAt).Delete(ctx); err != nil {
-				m.WithError(err)
-				return m.UpdateViewport(nil, "")
-			}
-		}
-		return m.UpdateViewport(nil, "")
+		return m.WithTextMessage("undo is not implemented"), nil
 	case "cd":
 		if len(args) != 2 {
 			m.WithError(fmt.Errorf("need directory to cd"))
@@ -365,4 +315,37 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 func wrapjson(j any) string {
 	js := ncode.JSONString(j)
 	return "```\n" + js + "\n```\n"
+}
+
+func indexOfNonAux(convo mllm.ChatMessages) int {
+	for i := range convo {
+		if convo[i].Aux == nil {
+			return i
+		}
+	}
+	return -1
+}
+
+type IDs []uuid.UUID
+
+func (ii IDs) Strings() []string {
+	if ii == nil {
+		return nil
+	}
+	a := make([]string, len(ii))
+	for i := range ii {
+		a[i] = ii[i].String()
+	}
+	return a
+}
+
+func MessageIDs(msgs []mllm.ChatMessage) IDs {
+	if msgs == nil {
+		return nil
+	}
+	a := make(IDs, len(msgs))
+	for i := range msgs {
+		a[i] = msgs[i].MessageID
+	}
+	return a
 }

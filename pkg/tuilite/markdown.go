@@ -57,9 +57,17 @@ func (f FakeMessage) String() string {
 	return f.Message
 }
 
+// SendMessage for when you already have the value
 func SendMessage[T any](msg T) tea.Cmd {
 	return func() tea.Msg {
 		return msg
+	}
+}
+
+// SendMessageLazy for when extra lazy
+func SendMessageLazy[T any](msg func() T) tea.Cmd {
+	return func() tea.Msg {
+		return msg()
 	}
 }
 
