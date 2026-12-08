@@ -134,8 +134,13 @@ func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, rever
 		return ""
 	}
 	rolemap := renderedRoleMap(isEmoji, isblink)
-	recentroles := make([]string, min((width/2)-1-len(suf), len(convo))) // width/2 for emoji
-	l := len(recentroles)
+	l := (width / 2) - 1 - len(suf)
+	if l < 0 {
+		// no room
+		return ""
+	}
+	recentroles := make([]string, min(l, len(convo))) // width/2 for emoji
+	l = len(recentroles)
 	//slog.Info("rr", "width", width, "l", l, "last", isblink)
 	tops := convo.TopN(l)
 	if len(tops) != l {
