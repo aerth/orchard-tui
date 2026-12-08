@@ -197,9 +197,9 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			//		}
 		}
 		m.WithTextMessage("The conversation has been compressed.")
-		m.startAt = len(m.convo)
-		m.convo = append(m.convo, mllm.ChatMessages(newconvo)...)         // compression
-		m.messages = append(m.messages, make([]string, len(newconvo))...) // compression
+		m.startAt = 0
+		m.convo = newconvo
+		m.messages = make([]string, len(newconvo))
 		rendering.RenderSlicePair(m.startAt, m.convo[m.startAt:], m.messages[m.startAt:], rendering.FormatMessage)
 		m.WithTextMessage("Compressed.")
 		m.renderConvo(false)
@@ -366,7 +366,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			m.renderConvo(false)
 			m.textarea.Placeholder = pl2
 			m.textarea.Reset() // TODO: reset after confirmed to have started
-			m.textarea.Blur()
+			// m.textarea.Blur()
 			go startGen(context.TODO(), *m.ocfg,
 				slices.DeleteFunc(
 					slices.Clone(m.convo[m.startAt:]), RemoveEmpty),
