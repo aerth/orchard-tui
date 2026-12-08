@@ -246,12 +246,15 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
 		// TODO
 	case "compact", "compression":
-		a := slices.Clone(m.convo[m.startAt:])
+		a := slices.Clone(m.convo) // m.startAt
 		if len(a) == 0 {
 			return m, nil
 		}
+		cctx := context.TODO()
+		cctx = mllm.WithClient(cctx, m.ocfg.E)
+		cctx = orchard.WithConfig(cctx, *m.ocfg)
 		return m.WithTextMessage("started compression"), func() tea.Msg {
-			convo, err := compactor.V1(context.TODO(), a)
+			convo, err := compactor.V1(cctx, a)
 			if err != nil {
 				return err
 			}
