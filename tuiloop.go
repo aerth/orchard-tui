@@ -308,6 +308,8 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Quit
 			}
 			return m.WithTextMessage("Cancelled (press a few more times to quit)"), nil
+		case "ctrl+z":
+			return m, tea.Suspend
 		case "ctrl+q":
 			global.cancelGen(fmt.Errorf("user pressed ctrl+q to quit the interface"))
 			// fmt.Println(m.textarea.Value()) // if [tea.View.AltScreen] is on
