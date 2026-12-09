@@ -216,6 +216,7 @@ var (
 	startup1        bool = os.Getenv("ORCHARD_NO_POPTOP") == ""      // useful
 	startup2        bool = os.Getenv("ORCHARD_NO_RESUME") == ""      // useful
 	useRandomPrompt      = os.Getenv("ORCHARD_RANDOM_PROMPT") == "1" // does not reload in [reloadEnv]
+	_                    = useRandomPrompt
 )
 
 func reloadEnv() {

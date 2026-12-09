@@ -154,6 +154,8 @@ func randomPrompt() string {
 	return a[rand.Intn(len(a))]
 }
 
+var _ = randomPrompt
+
 func tilde(s string) string {
 	s = strings.Replace(s, "~/", os.ExpandEnv("$HOME")+"/", 1)
 	return os.ExpandEnv(s)

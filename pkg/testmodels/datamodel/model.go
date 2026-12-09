@@ -31,11 +31,11 @@ func (m M) Init() tea.Cmd {
 func (m *M) reload() {
 	m.latestView.AltScreen = true
 	ctx := context.TODO()
-	if m.Config.DB == nil {
+	if m.DB == nil {
 		m.latestView.Content = "Error: no database"
 		return
 	}
-	if m.Config.E.ThreadID == uuid.Nil() {
+	if m.E.ThreadID == uuid.Nil() {
 		m.latestView.Content = "Error: no thread ID"
 		return
 	}

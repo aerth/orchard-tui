@@ -320,6 +320,8 @@ func wrapjson(j any) string {
 	return "```\n" + js + "\n```\n"
 }
 
+var _ = indexOfNonAux
+
 func indexOfNonAux(convo mllm.ChatMessages) int {
 	for i := range convo {
 		if convo[i].Aux == nil {
