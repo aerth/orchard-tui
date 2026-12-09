@@ -61,7 +61,9 @@ func LoadSkill(skills ...[2]string) string {
 func FindSkills(hint ...string) [][2]string {
 	if len(hint) == 0 {
 		hint = []string{
-			"${HOME}/.config/orchard/skills",
+			".skills",
+			"skills",
+			"${HOME}/.config/orchard/skills", // TODO: other dir, use orchardenv for outsideworld directory
 			"${HOME}/.agents/skills",
 			"${SKILLS_DIR}",
 		}
