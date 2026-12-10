@@ -60,17 +60,23 @@ func (m *model) addPendingImage(name string) {
 
 func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 	cmd, isCmd := strings.CutPrefix(s, "/")
-	var isShell bool
+	var isShell, isVcmd bool
 	if shell, isShell1 := strings.CutPrefix(s, "!"); isShell1 {
 		cmd = shell
 		isShell = isShell1
+	} else if shell, isVcmd1 := strings.CutPrefix(s, ":"); isVcmd1 {
+		cmd = shell
+		isVcmd = isVcmd1
 	}
-	if !isShell && !isCmd {
-		return *m, nil
-	}
+
 	args := strings.Fields(cmd)
-	if isShell && args[0] == "cd" { // prevent misleading successful "!cd" exit code
+	if !isShell && !isCmd && !isVcmd {
+		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
+	}
+	if !isCmd && args[0] == "cd" { // prevent misleading successful "!cd" exit code
 		isShell = false
+		isVcmd = false
+		isCmd = true
 	}
 	if isShell {
 		ctx, cancel := signal.NotifyContext(mainctx, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
@@ -94,6 +100,17 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 
 	}
 	argc := len(args)
+	if isVcmd {
+		switch args[0] {
+		case "q", "quit", "x":
+			return *m, tea.Quit
+		default:
+			return m.WithError(fmt.Errorf("command %q not found", args[0])), nil
+		}
+	}
+	if !isCmd {
+		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
+	}
 	switch args[0] {
 	default:
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
