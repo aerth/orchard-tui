@@ -79,7 +79,14 @@ func IsNotAllowedTool(t mllm.Tool) bool {
 	if len(a) == 0 {
 		return false // no restrictions
 	}
-	return !slices.Contains(a, t.GetName())
+	if slices.Contains(a, "none") {
+		return true // full restrictions
+	}
+	name := t.GetName()
+	if name == "" {
+		return true
+	}
+	return !slices.Contains(a, name)
 }
 
 func requireBashApprovalIfNewb() {
