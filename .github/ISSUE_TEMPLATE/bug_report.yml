@@ -22,7 +22,9 @@ body:
     id: version
     attributes:
       label: orchard-tui version
-      description: Run `orchard-tui --version` and paste the complete output.
+      description: |
+        Run `orchard-tui --version` and paste the complete output.
+        If possible, also provide output of: `go version -m ~/bin/orchard-tui`
       render: text
     validations:
       required: true
