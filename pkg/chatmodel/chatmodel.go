@@ -48,7 +48,7 @@ func (m M) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+c", "q":
 			return nil, tea.Quit
-		case "ctrl+1":
+		case "ctrl+1", "ctrl+left", "ctrl+right", "enter":
 			return nil, nil
 		}
 	default:
