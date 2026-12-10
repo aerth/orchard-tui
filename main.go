@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"uuid"
@@ -110,8 +111,9 @@ var global = struct {
 	lastsent  time.Time     // to buffer before sending to UI
 	SendFunc  func(tea.Msg) // [tea.Program.Send] // BLOCKS, should use go routine
 	cancelGen func(error)   // cancel latest gen, replaced by [startGen]
-	envFile   string        // cmdline flag, may be 'none'
-	Username  string        // for orchard.Config
+	isRunning atomic.Int32
+	envFile   string // cmdline flag, may be 'none'
+	Username  string // for orchard.Config
 	// Config    orchard.Config
 }{
 	cancelGen: func(error) {},
@@ -251,7 +253,7 @@ func main() {
 	// post-flags
 	withFps() // tui fps mode
 	loadEnv() // load ~/.config/orchard/env or other
-	start(dbfile, nowflag, smoketest)
+	start()
 }
 
 func loadEnv() {
@@ -290,9 +292,8 @@ func loadEnv() {
 }
 
 func loadTools(dir string) mllm.Tools {
-	var tools mllm.Tools
-	var err error
-	if tools, err = toolboxesLoad(dir); err != nil {
+	tools, err := toolboxesLoad(dir)
+	if err != nil {
 		slog.Error("load toolboxes", "err", err)
 		return nil
 	}
@@ -300,7 +301,7 @@ func loadTools(dir string) mllm.Tools {
 	return tools
 }
 
-func start(dbfile string, nowflag bool, smoketest bool) {
+func start() {
 	// test env quick first
 	{
 		client := mllm.Default() // test env
@@ -329,7 +330,7 @@ func start(dbfile string, nowflag bool, smoketest bool) {
 		global.gdb = db
 		global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
 	}
-	if err := main2(nowflag, smoketest); err != nil {
+	if err := main2(); err != nil {
 		if errors.Is(err, ErrConfig) {
 			slog.Error("not configured", "err", err)
 			fmt.Println("Example environment:\n\tLLM_HOST='https://ollama.home.arpa/v1/chat/completions'  LLM_MODEL=gemma4:12b LLM_API_KEY=12345")
@@ -353,7 +354,7 @@ var (
 	cancelchan = make(chan os.Signal, 10000)
 )
 
-func main2(nowFlag, smoketest bool) error {
+func main2() error {
 	toolboxdir := os.Getenv("ORCHARD_TOOLS")
 	tools := loadTools(toolboxdir) // scan toolbox dir
 	ocfg := orchard.New()
@@ -422,7 +423,7 @@ func main2(nowFlag, smoketest bool) error {
 		println("migrations completed")
 		return nil
 	}
-	if !nowFlag {
+	if !nowflag {
 		fmt.Println(welcomepage.Welcomemodel{}.View().Content)
 	}
 	if global.gdbx == nil {
@@ -493,7 +494,7 @@ func main2(nowFlag, smoketest bool) error {
 	if toolboxdir == "" {
 		requireBashApprovalIfNewb()
 	}
-	if !nowFlag {
+	if !nowflag {
 		if err := startupcheck(ocfg, os.Stdout); err != nil {
 			fmt.Println("Fatal:", strings.ReplaceAll(err.Error(), "\n", " "))
 			persistence.Closedb(global.gdb)
@@ -560,11 +561,15 @@ func main2(nowFlag, smoketest bool) error {
 		x := 0
 		var t1 time.Time
 		for sig := range cancelchan {
+			if sig == os.Interrupt {
+				t1 = time.Now()
+				x += 4
+			}
 			x++
 			err := fmt.Errorf("received signal %s", sig.String())
 			slog.Error("got signal", "also", len(cancelchan), "x", x)
 			if x > 2 && time.Since(t1) < time.Second*2 {
-				slog.Error("too many signals, shutting down ui")
+				slog.Error("shutting down ui", "signal", sig.String())
 				maincancel(err)
 				go p.Quit()               // should exit the program
 				<-time.After(time.Second) // wait for tea
@@ -588,7 +593,7 @@ func main2(nowFlag, smoketest bool) error {
 		}
 	}()
 
-	if !nowFlag {
+	if !nowflag {
 		fmt.Println("To proceed, press ENTER to open the chat interface.")
 		_, _ = os.Stdin.Read([]byte{0})
 	}
@@ -620,7 +625,6 @@ var noexitdump = ""
 
 func startupcheck(client orchard.Config, w io.Writer) error {
 	ctx := context.TODO()
-	client.Toolbox = nil
 	client.E.StreamWriter.Writer = w
 	client.E.StreamWriter.ThinkWriter = w
 	_, err := client.E.Single(ctx, " ",
@@ -638,7 +642,7 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 func isCommandWord(val string) bool {
 	for arg := range strings.FieldsSeq(val) {
 		switch arg {
-		case "help", "exit":
+		case "help", "exit", ":q", ":quit":
 			return true
 		}
 		break // first word only
