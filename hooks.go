@@ -15,7 +15,20 @@ import (
 	"github.com/aerth/orchard/pkg/compactor"
 )
 
+// hookitup REPLACES ALL HANDLERS
 func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
+	var collector mllm.ChatResponse
+	// add our [mllm.StreamHandler] to get streamed text to UI
+	e.E.Handlers = append([]mllm.StreamHandler{}, pending.StreamHandler, func(cr mllm.ChatResponse) error {
+		if err := collector.Handler(cr); err != nil {
+			return err
+		}
+		if collector.Done {
+			go global.SendFunc(collector)   // send full for page 4 ([model.gotoPage4])
+			collector = mllm.ChatResponse{} // reset for next turn of this run
+		}
+		return nil
+	})
 	e.PreTextHook = pending.PreText
 	e.NonTextHook = pending.NonText
 	// simple pre-request updates the mostRecentRequest page

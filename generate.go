@@ -40,20 +40,6 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 		}
 	}
 
-	// add our [mllm.StreamHandler] to get streamed text to UI
-
-	var collector mllm.ChatResponse
-	e.E.Handlers = append([]mllm.StreamHandler{}, pending.StreamHandler, func(cr mllm.ChatResponse) error {
-		if err := collector.Handler(cr); err != nil {
-			return err
-		}
-		if collector.Done {
-			go global.SendFunc(collector)   // send full for page 4 ([model.gotoPage4])
-			collector = mllm.ChatResponse{} // reset for next turn of this run
-		}
-		return nil
-	})
-
 	// orchard hooks
 	hookitup(&e, pending)
 
