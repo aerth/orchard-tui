@@ -270,7 +270,8 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
 		// TODO
-	case "compact", "compression":
+	case "compact", "compression", "compress", "shrink":
+		global.cancelGen(fmt.Errorf("started compression"))
 		a := slices.Clone(m.convo) // m.startAt
 		if len(a) == 0 {
 			return m, nil
@@ -278,20 +279,13 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		cctx := context.TODO()
 		cctx = mllm.WithClient(cctx, m.ocfg.E)
 		cctx = orchard.WithConfig(cctx, *m.ocfg)
-		return m.WithTextMessage("started compression"), func() tea.Msg {
+		return m.WithTextMessage("started compression.. please wait before sending a new message"), func() tea.Msg {
 			convo, err := compactor.V1(cctx, a)
 			if err != nil {
 				return err
 			}
 			return CompressedConvo{M: convo}
 		}
-		/*
-			m.startAt = len(m.convo)
-			m.convo = append(m.convo, convo...)                            // slash compact
-			m.messages = append(m.messages, make([]string, len(convo))...) // slash compact
-			rendering.RenderSlicePair(m.startAt, m.convo[m.startAt:], m.messages[m.startAt:], rendering.FormatMessage)
-			m.renderConvo(false)
-			return m.WithTextMessage("Compacted"), nil*/
 	case "role": // used in [startGen]
 		if len(args) == 1 {
 			return m.WithTextMessage("Current role: " + m.ocfg.Role), nil
