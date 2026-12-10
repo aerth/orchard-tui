@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"charm.land/bubbles/v2/cursor"
+	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/mllm"
@@ -31,7 +32,7 @@ func (m *model) viewPage1() tea.View {
 	t1 := time.Now()
 	defer func() {
 		if d := time.Since(t1); d > time.Millisecond*10 {
-			slog.Warn("view is slow", "d", d.String())
+			slog.Warn("view is slow", "d", d.String(), "latest", fmt.Sprintf("%T", m.latestUpdate))
 		}
 	}()
 	//m.viewport.SoftWrap = true
@@ -51,19 +52,23 @@ func (m *model) viewPage1() tea.View {
 		v.Content = viewportView + "\n Page:" + pages[m.page] + " - Press ctrl+1 to return to chat"
 		v.Cursor = nil
 	case 0, 1:
-		if len(m.messages) != len(m.convo) {
-			panic("oops")
-		}
-		rr := m.rr
-		v.Content = viewportView + "\n" + rr + m.textarea.View()
-		c := m.textarea.Cursor()
-		if c != nil {
-			c.Y += lipgloss.Height(viewportView)
-			if rr != "" {
-				c.Y += 1
+		if m.Size.Height == 0 {
+			v.Content = viewportView
+		} else {
+			if len(m.messages) != len(m.convo) {
+				panic("oops")
 			}
+			rr := m.rr
+			v.Content = viewportView + "\n" + rr + m.textarea.View()
+			c := m.textarea.Cursor()
+			if c != nil {
+				c.Y += lipgloss.Height(viewportView)
+				if rr != "" {
+					c.Y += 1
+				}
+			}
+			v.Cursor = c
 		}
-		v.Cursor = c
 	}
 	return v
 }
@@ -80,6 +85,9 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}()
 
+	if isdebugging && typ != "tuilite.TickMsg" && typ != "tea.PasteMsg" {
+		slog.Info("ui event", "ev", msgIn, "typ", typ)
+	}
 	if k, ok := msgIn.(tea.KeyPressMsg); ok && k.String() == "ctrl+q" {
 		return m, tea.Quit
 	}
@@ -87,20 +95,28 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updatePage(msgIn)
 	}
 	m.isblinking = false
+	switch {
+	case strings.HasPrefix(typ, "cursor.blink"): // HACK: why is this unexported
+		return m.UpdateTextarea(msgIn)
+	}
 	switch msg := msgIn.(type) {
-
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		if len(key) == 1 || key == "backspace" {
-			h := m.textarea.Height()
+			h1 := m.textarea.Height()
 			var cmd tea.Cmd
 			m.textarea, cmd = m.textarea.Update(msg)
-			h2 := m.textarea.Height()
-			if h2 != h {
-				m.resizer(false)
+			if m.textarea.Height() != h1 {
+				m.Size.Dirty = true // faster than resizing in this frame
 			}
 			return m, cmd
 		}
+	case tea.FocusMsg:
+		slog.Info("focused")
+		return m, nil
+	case tea.BlurMsg:
+		slog.Info("blurred")
+		return m, nil
 	case tea.MouseWheelMsg: // scroll mouse
 		if msg.String() != "wheeldown" {
 			m.Stickybottom = false
@@ -138,14 +154,13 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		// skip log
 		return m, nil
 	case tuilite.TickMsg:
-
 		m.regenRR()
 		if !m.textarea.Focused() {
-			m.isblinking = !m.isblinking // for [model.View]
+			m.isblinking = !m.isblinking // for [model.View] to blink things
 		} else {
 			m.isblinking = false
 		}
-		if m.Size.Dirty {
+		if m.Size.Dirty && m.Size.Height != 0 {
 			m.resizer(true)
 			m.Size.At = time.Now()
 			m.Size.Dirty = false
@@ -158,13 +173,31 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			msg.T = time.Now()
 			return msg
 		})
+	case tea.CursorColorMsg:
+		st := m.textarea.Styles()
+		st.Cursor.Color = msg.Color
+		m.textarea.SetStyles(st)
+		return m, nil
+	case tea.ForegroundColorMsg:
+		return m, nil // TODO: color
 	case tea.BackgroundColorMsg:
 		m.hasDarkBG = msg.IsDark()
 		if m.Size.Width != 0 {
 			rendering.SetMdRend(m.hasDarkBG, m.Size.Width)
 		}
 		slog.Info("background color discovered", "color", msg.String(), "dark", m.hasDarkBG)
-		return m, nil
+		switch m.hasDarkBG {
+		case false:
+			m.textarea.SetStyles(textarea.DefaultLightStyles())
+		default:
+			m.textarea.SetStyles(textarea.DefaultDarkStyles())
+		}
+		if global.isRunning.Load() == 0 {
+			m.textarea.Focus()
+		} else {
+			slog.Warn("it exists")
+		}
+		return m.UpdateBoth()
 	case cursor.BlinkMsg:
 		return m.UpdateTextarea(msg)
 	case tea.EnvMsg, tea.ModeReportMsg:
@@ -221,6 +254,9 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteStartMsg:
 		return m, nil
 	case tea.PasteMsg:
+		if len(msg.Content) > 10000 {
+			return m.WithError(fmt.Errorf("paste too large: %d", len(msg.Content))), nil
+		}
 		m.textarea.InsertString(msg.Content)
 		return m, nil
 	case tea.PasteEndMsg:
@@ -275,7 +311,18 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		switch key {
-		case "ctrl+1": // TODO: other keybinds/ways to get to different pages
+		case "ctrl+right":
+			m.page = min(m.page+1, 5)
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+left":
+			m.page = max(0, m.page-1)
+			if m.page < 1 {
+				m.page = 4 // TODO: should be 5 when page 5 is completed
+			}
+			m.syncpage()
+			return m.UpdateBoth()
+		case "ctrl+1":
 			m.page = 1
 			m.syncpage()
 			return m.UpdateBoth()
@@ -299,17 +346,26 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			m.textarea.Reset()
 			return m.UpdateBoth()
 		case "ctrl+c", "esc":
+			isrun := global.isRunning.Load() > 0
 			// cancel gen first
 			global.cancelGen(fmt.Errorf("user pressed ctrl+c to cancel"))
-			// handle repeated ctrl+c to quit
-			select {
-			case cancelchan <- os.Interrupt: // send the keypress to channel as a signal
-			default:
-				return m, tea.Quit
+			m.textarea.Focus()
+			if !isrun {
+				return m.WithTextMessage("Run cancelled. Press Ctrl+Q to quit"), nil
 			}
-			return m.WithTextMessage("Cancelled (press a few more times to quit)"), nil
+			// handle repeated ctrl+c to quit
+			return m.WithTextMessage("Run cancelled. Press Ctrl+Q to quit"), nil
 		case "ctrl+z":
 			return m, tea.Suspend
+		case "ctrl+tab":
+			if m.SidebarWidth == 0 {
+				m.SidebarWidth = 20
+			} else {
+				m.SidebarWidth = 0
+			}
+			m.resizer(false)
+			return m, nil
+
 		case "ctrl+q":
 			global.cancelGen(fmt.Errorf("user pressed ctrl+q to quit the interface"))
 			// fmt.Println(m.textarea.Value()) // if [tea.View.AltScreen] is on
@@ -327,7 +383,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		case "end":
 			m.viewport.GotoBottom()
 			m.Stickybottom = true
-			return m, nil
+			return m.UpdateViewport(msg, key)
 		case "home":
 			if m.textarea.Column() > 0 {
 				return m.UpdateTextarea(msg)
@@ -346,10 +402,9 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			val := m.textarea.Value()
 			if strings.TrimSpace(val) == "" {
-				slog.Debug("was empty input")
 				return m, nil
 			}
-			if val[0] == '/' || val[0] == '!' || isCommandWord(val) {
+			if val[0] == '/' || val[0] == '!' || val[0] == ':' || isCommandWord(val) {
 				m.textarea.Reset()
 				return m.SlashCommandHandler(val)
 			}
