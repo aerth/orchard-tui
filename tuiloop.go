@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard-tui/pkg/uistream"
+	"github.com/aerth/orchard/pkg/compactor"
 	"github.com/aerth/orchard/pkg/visions"
 	"github.com/atotto/clipboard"
 )
@@ -77,6 +77,14 @@ func (m *model) viewPage1() tea.View {
 
 // Update see [model.View] and [model.Init]
 func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
+	m, cmd := m.RealUpdate(msgIn)
+	if m.nextCmd != nil {
+		cmd = tea.Batch(m.nextCmd, cmd)
+	}
+	return m, cmd
+}
+
+func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	m.latestUpdate = msgIn
 	t1 := time.Now()
 	t2 := time.Now() // set below
@@ -126,8 +134,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.Stickybottom = m.Stickybottom || m.viewport.AtBottom()
 		}
-		m2, cmd := m.UpdateViewport(msg, msg.String())
-		m = m2.(model)
+		_, cmd := m.UpdateViewport(msg, msg.String())
 		if msg.String() == "wheeldown" {
 			m.Stickybottom = m.Stickybottom || m.viewport.AtBottom()
 		}
@@ -135,7 +142,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 			m.viewport.GotoBottom()
 		}
 		//	slog.Info("mouse", "m", msg.Button, "k", msg.String(), "sticky", m.Stickybottom, "atbot", m.viewport.AtBottom())
-		return m2, cmd
+		return m, cmd
 	case struct{}: // re-render full
 		slog.Warn("rerender request from elsewhere")
 		m.renderConvo(true)
@@ -214,35 +221,21 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		m.mostRecentSystemPrompt = string(msg)
 		return m, nil
 	case CompressedConvo:
+		_ = compactor.V1
 		newconvo := msg.M.WithoutAux() // remove aux too
-		slog.Warn("received a compressed convo", "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
-		if m.ocfg.DB != nil {
-			ctx := context.TODO()
-			n, err := m.ocfg.DB.Where("thread = ?", m.threadID).Delete(ctx)
-			if err != nil {
-				m = m.WithError(err)
-			}
-			slog.Info("deleted from db", "n", n, "thr", m.threadID)
-			m.WithTextMessage(string(debug.Stack()))
-			// TODO: compression should already db
-			//		for i := range newconvo {
-			//			if err := m.ocfg.DB.Create(ctx, &newconvo[i]); err != nil {
-			//				m = m.WithError(err)
-			//			}
-			//		}
-		}
+		slog.Warn("received a compressed convo", "current_size", len(m.convo), "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
 		m.WithTextMessage("The conversation has been compressed.")
 		m.startAt = 0
 		m.convo = newconvo
 		m.messages = make([]string, len(newconvo))
-		rendering.RenderSlicePair(m.startAt, m.convo[m.startAt:], m.messages[m.startAt:], rendering.FormatMessage)
+		m.latestRenderedIndex = 0
 		m.WithTextMessage("Compressed.")
-		m.renderConvo(false)
+		m.renderConvo(true)
 		wd, err := os.Getwd()
 		if err != nil {
 			wd = "???"
 		}
-		return m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think)
+		return m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think, len(m.convo))
 	case os.Signal:
 		slog.Info("signal received:", "sig", msg)
 		global.cancelGen(fmt.Errorf("received signal: %s", msg.String()))

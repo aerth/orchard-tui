@@ -21,6 +21,7 @@ import (
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
+	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/bgjobs"
 	"github.com/aerth/orchard/pkg/compactor"
 )
@@ -60,7 +61,7 @@ func (m *model) addPendingImage(name string) {
 	m.WithTextMessage("Attached image for next messagea")
 }
 
-func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
+func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	cmd, isCmd := strings.CutPrefix(s, "/")
 	var isShell, isVcmd bool
 	if shell, isShell1 := strings.CutPrefix(s, "!"); isShell1 {
@@ -98,7 +99,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		}
 		content := fmt.Sprintf("Bash executed: %s\nExit Code %d\nOutput (in code fencing):\n\n```\n%s\n```\n", cmd, exitcode, output)
 		m.addNewMessage("user", content)
-		return m, nil
+		return *m, nil
 
 	}
 	argc := len(args)
@@ -118,10 +119,10 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
 	case "help":
 		m.addNewMessage("", "# Help\n"+helpflags+"\n\n"+helpslash+"\n\n"+helpkeybinds)
-		return m, nil
+		return *m, nil
 	case "attach", "image", "img":
 		m.addPendingImage(args[1])
-		return m, nil
+		return *m, nil
 	case "update":
 		go func() {
 			slog.Info("started update...")
@@ -162,7 +163,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			return m.WithError(err), nil
 		}
 		// in a goroutine, send it back to the ui as an approval for notification
-		return m, func() tea.Msg {
+		return *m, func() tea.Msg {
 			if !doApproval("approve slash command", id, args[0] == "approve") {
 				return fmt.Errorf("was not a known pending request")
 			}
@@ -240,7 +241,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			m.renderConvo(true)
 		}
 
-		return m, nil
+		return *m, nil
 	case "debug":
 		n := m.ocfg.E.Options.Debug
 		m.ocfg.E.Options.Debug = (n + 1) % 3
@@ -274,12 +275,18 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		global.cancelGen(fmt.Errorf("started compression"))
 		a := slices.Clone(m.convo) // m.startAt
 		if len(a) == 0 {
-			return m, nil
+			return *m, nil
 		}
 		cctx := context.TODO()
 		cctx = mllm.WithClient(cctx, m.ocfg.E)
-		cctx = orchard.WithConfig(cctx, *m.ocfg)
-		return m.WithTextMessage("started compression.. please wait before sending a new message"), func() tea.Msg {
+		ccfg := *m.ocfg
+		hookitup(&ccfg, &uistream.PendingStreamTUI{
+			From:   compactor.CompressorName,
+			Thread: m.threadID,
+		})
+		cctx = orchard.WithConfig(cctx, ccfg)
+		m.WithTextMessage("started compression.. please wait before sending a new message")
+		return *m, func() tea.Msg {
 			convo, err := compactor.V1(cctx, a)
 			if err != nil {
 				return err
@@ -307,7 +314,7 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			_, _ = m.ocfg.DB.Where("thread = ?", m.threadID).Delete(context.TODO())
 		}
 		wd, _ := os.Getwd()
-		return m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think)
+		return *m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think, len(m.convo))
 
 	case "list_jobs":
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil

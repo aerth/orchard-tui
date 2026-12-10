@@ -271,19 +271,19 @@ func (m model) Init() tea.Cmd {
 		//	tea.RequestWindowSize, // auto
 		tea.RequestTerminalVersion,
 		tuilite.SendMessage(tuilite.TickMsg{D: time.Millisecond * 600}),
-		newInitMessage(m.ocfg.E, wd, m.ocfg.Think),
+		newInitMessage(m.ocfg.E, wd, m.ocfg.Think, len(m.convo)),
 	)
 }
 
-func newInitMessage(e mllm.E, wd string, think any) tea.Cmd {
+func newInitMessage(e mllm.E, wd string, think any, nconvo int) tea.Cmd {
 	x := think
 	str := fmt.Sprintf("%v", x)
 	if x == nil {
 		str = "(default)"
 	}
 	return tuilite.SendMessage(fmt.Sprintf(
-		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %s\n  Working Dir: %s\n  Thread: %s",
-		e.Model, e.Host.Host, str, wd, e.ThreadID))
+		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %s\n  Working Dir: %s\n  Thread: %s\n  Convo: %d messages",
+		e.Model, e.Host.Host, str, wd, e.ThreadID, nconvo))
 }
 
 func (m *model) regenRR() {
@@ -300,7 +300,7 @@ func (m *model) regenRR() {
 }
 
 // see [model.View]
-func (m *model) UpdateViewport(msg any, key string) (tea.Model, tea.Cmd) {
+func (m *model) UpdateViewport(msg any, key string) (model, tea.Cmd) {
 	switch key {
 	case "up", "down", "pgup", "pgdown", "end", "home", "mouseup", "mousedown", "wheelup", "wheeldown":
 		m.viewport, _ = m.viewport.Update(msg)
@@ -324,15 +324,15 @@ func (m *model) UpdateViewport(msg any, key string) (tea.Model, tea.Cmd) {
 	return *m, nil
 }
 
-func (m *model) UpdateBoth() (tea.Model, tea.Cmd) {
+func (m *model) UpdateBoth() (model, tea.Cmd) {
 	msg := struct{}{}
 	var cmd tea.Cmd
 	_, cmd = m.UpdateTextarea(msg)
 	_, _ = m.UpdateViewport(msg, "") // cmd is always nil
-	return m, cmd
+	return *m, cmd
 }
 
-func (m *model) UpdateTextarea(msg any) (tea.Model, tea.Cmd) {
+func (m *model) UpdateTextarea(msg any) (model, tea.Cmd) {
 	if false {
 		typ := fmt.Sprintf("%T", msg)
 		if _, ok := msg.(cursor.BlinkMsg); !ok {
@@ -461,6 +461,8 @@ type model struct {
 	rr string // one line
 	// state
 
+	nextCmd tea.Cmd
+
 	pendingAttachImageBytes [][]byte // TODO: use this instead of paths
 	pendingAttachImages     []string // TODO: read file immediately, use Bytes instead
 	mostRecentRequest       *mllm.ChatRequest
@@ -477,7 +479,7 @@ type model struct {
 
 var Errorf = stackerr.Errorf
 
-func (m *model) Reconfig(fn func(e *mllm.E, ocfg *orchard.Config) (string, error)) tea.Model {
+func (m *model) Reconfig(fn func(e *mllm.E, ocfg *orchard.Config) (string, error)) model {
 	msg, err := fn(&m.ocfg.E, m.ocfg)
 	if msg != "" && err != nil {
 		return m.WithError(Errorf("%s %w", msg, err))
