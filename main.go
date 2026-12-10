@@ -101,6 +101,7 @@ var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, shift+enter: newline
 
 var programOptions = []tea.ProgramOption{
 	tea.WithoutSignalHandler(),
+	tea.WithInput(os.Stdin),
 }
 
 // global for now -- TODO: make smaller not bigger
