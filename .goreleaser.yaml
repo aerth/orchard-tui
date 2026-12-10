@@ -28,6 +28,7 @@ nfpms:
       - archlinux
       - rpm
       - apk
+      - termux.deb
     recommends:
       - jq
       - sqlite
