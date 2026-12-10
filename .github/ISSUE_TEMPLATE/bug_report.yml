@@ -1,0 +1,28 @@
+name: Issue report
+description: Report a problem or suggest an improvement for orchard-tui.
+
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like to report?
+      description: Describe the problem or suggestion.
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot or screen recording
+      description: Required. Attach a screenshot or screen recording, or provide a link.
+    validations:
+      required: true
+
+  - type: textarea
+    id: version
+    attributes:
+      label: orchard-tui version
+      description: Run `orchard-tui --version` and paste the complete output.
+      render: text
+    validations:
+      required: true
