@@ -19,7 +19,9 @@ type (
 
 // startGen prepares the request for a new orchard run (for exmaple, convo -> assistant,call,tool,assistant)
 func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessages, pending *uistream.PendingStreamTUI) {
+	global.isRunning.Add(1)
 	defer func() {
+		global.isRunning.Add(-1)
 		go global.SendFunc(UnBlur{})
 	}()
 	global.cancelGen(fmt.Errorf("startGen cancelled previous")) // one gen at a time
