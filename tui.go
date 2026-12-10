@@ -47,7 +47,7 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		messages:     messages,
 		Stickybottom: true,
 		hasDarkBG:    true,
-		Size:         Size{Width: 80, Height: 25},
+		//	Size:         Size{Width: 80, Height: 25},
 	}
 	x.initialize()
 	var _ tea.Model = x
@@ -194,8 +194,8 @@ func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, rever
 var altScreen = os.Getenv("ORCHARD_NO_ALTSCREEN") == ""
 
 const (
-	pl1 = "Send a message. Ctrl+Q to quit. Shift+Tab to toggle markdown. Try /help"
-	pl2 = "Waiting for agent... Press Ctrl+C to halt this run."
+	pl1 = ">  Send a message. Ctrl+Q to quit. Shift+Tab to toggle markdown. Try /help"
+	pl2 = ">  Waiting for agent... Press Ctrl+C to halt this run."
 )
 
 func (m *model) appendConvoMessage(cm mllm.ChatMessage, rendered string) {
@@ -213,15 +213,15 @@ func (m *model) appendConvoMessage(cm mllm.ChatMessage, rendered string) {
 }
 
 var (
-	startup1        bool = os.Getenv("ORCHARD_NO_POPTOP") == ""      // useful
-	startup2        bool = os.Getenv("ORCHARD_NO_RESUME") == ""      // useful
-	useRandomPrompt      = os.Getenv("ORCHARD_RANDOM_PROMPT") == "1" // does not reload in [reloadEnv]
-	_                    = useRandomPrompt
+	startupDoPoptop    bool = os.Getenv("ORCHARD_NO_POPTOP") == ""      // useful but...
+	startupDoResumeMsg bool = os.Getenv("ORCHARD_NO_RESUME") == ""      // useful ctx for agent to know yesterday was yesterday.
+	useRandomPrompt         = os.Getenv("ORCHARD_RANDOM_PROMPT") == "1" // useful for lazy testers. does not reload in [reloadEnv]
+	_                       = useRandomPrompt
 )
 
 func reloadEnv() {
-	startup1 = os.Getenv("ORCHARD_NO_POPTOP") == ""
-	startup2 = os.Getenv("ORCHARD_NO_RESUME") == ""
+	startupDoPoptop = os.Getenv("ORCHARD_POPTOP") == "1"
+	startupDoResumeMsg = os.Getenv("ORCHARD_NO_RESUME") == ""
 	altScreen = os.Getenv("ORCHARD_NO_ALTSCREEN") == ""
 }
 
@@ -230,7 +230,7 @@ func (m *model) initialize() {
 		panic("messages and convo size must be synchronized")
 	}
 	topTime := m.convo.Top().CreatedAt // if convo, accurate top time regardless of pop
-	if len(m.convo) != 0 && startup1 {
+	if len(m.convo) != 0 && startupDoPoptop {
 		// minus
 		if top := m.convo.Top(); top.Role == "user" {
 			m.textarea.InsertString(top.Content)
@@ -238,7 +238,7 @@ func (m *model) initialize() {
 			m.messages = m.messages[:len(m.messages)-1] // shrink
 		}
 	}
-	if len(m.convo) != 0 && startup2 {
+	if len(m.convo) != 0 && startupDoResumeMsg {
 		// add
 		m.appendConvoMessage(*mllm.Message{
 			Role:    "user",
@@ -263,7 +263,11 @@ func (m model) Init() tea.Cmd {
 	wd, _ := os.Getwd()
 	return tea.Batch(textarea.Blink,
 		tea.RequestBackgroundColor,
-		tuilite.SendMessage(tuilite.TickMsg{D: time.Second}),
+		tea.RequestCursorColor,
+		tea.RequestForegroundColor,
+		//	tea.RequestWindowSize, // auto
+		tea.RequestTerminalVersion,
+		tuilite.SendMessage(tuilite.TickMsg{D: time.Millisecond * 600}),
 		newInitMessage(m.ocfg.E, wd, m.ocfg.Think),
 	)
 }
@@ -275,8 +279,8 @@ func newInitMessage(e mllm.E, wd string, think any) tea.Cmd {
 		str = "(default)"
 	}
 	return tuilite.SendMessage(fmt.Sprintf(
-		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %q\n  Working Dir: %s",
-		e.Model, e.Host.Host, str, wd))
+		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %s\n  Working Dir: %s\n  Thread: %s",
+		e.Model, e.Host.Host, str, wd, e.ThreadID))
 }
 
 func (m *model) regenRR() {
@@ -344,7 +348,7 @@ func (m *model) UpdateTextarea(msg any) (tea.Model, tea.Cmd) {
 	m.textarea, cmd = m.textarea.Update(msg)
 	_, isrefresh := msg.(struct{})
 	if m.textarea.Height() != h1 || isrefresh {
-		m.resizer(false)
+		m.Size.Dirty = true // faster than resizing in this frame
 	}
 	return *m, tea.Batch(cmd)
 }
@@ -370,8 +374,9 @@ func (m *model) resizer(full bool) {
 }
 
 var (
-	RightPad    = 0
-	isdebugging = false
+	RightPad            = 0
+	isdebugging         = os.Getenv("ORCHARD_TUI_DEBUG") != ""
+	isdebuggingViewport = os.Getenv("ORCHARD_TUI_DEBUG_VIEWPORT") != ""
 )
 
 // NewViewport used in [initialModel]
@@ -385,7 +390,7 @@ func NewViewport() viewport.Model {
 	vp.Style.Height(0)
 	vp.KeyMap.Left.SetEnabled(false)
 	vp.KeyMap.Right.SetEnabled(false)
-	if isdebugging { // keep for debugging
+	if isdebuggingViewport { // keep for debugging
 		vp.LeftGutterFunc = func(gc viewport.GutterContext) string {
 			c := map[bool]rune{
 				true:  '+',
@@ -407,14 +412,13 @@ func NewTextarea() textarea.Model {
 	ta := textarea.New()
 	ta.Placeholder = pl1
 	ta.SetVirtualCursor(true)
-	st := ta.Styles()
-	st.Focused.CursorLine = lipgloss.NewStyle()
-	st.Cursor.Color = lipgloss.Color("8")
-	st.Focused.Text = lipgloss.NewStyle().Background(lipgloss.Color("0")).
-		Foreground(lipgloss.Color("8"))
-	st.Focused.Placeholder = st.Focused.Text
-	ta.Focus() // activate input textarea
-	//ta.Prompt = "┃ "
+	//st := ta.Styles()
+	//st.Focused.CursorLine = lipgloss.NewStyle()
+	//	st.Cursor.Color = lipgloss.Color("8")
+	//	st.Focused.Text = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	//	st.Focused.Placeholder = st.Focused.Text
+	ta.Blur()
+	ta.Prompt = "> "
 	ta.CharLimit = 0
 	ta.MinHeight = 1
 	ta.DynamicHeight = true
@@ -426,7 +430,6 @@ func NewTextarea() textarea.Model {
 
 	ta.ShowLineNumbers = false
 	ta.KeyMap.InsertNewline.SetEnabled(false)
-	ta.Focus()
 
 	return ta
 }
