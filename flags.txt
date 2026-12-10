@@ -37,6 +37,8 @@ Usage of bin/orchard-tui:
     	llm seed if necessary (0 does not send to api. omitted or -1 is likely 'random') (default -1)
   -log-level value
     	debug,info,warn,error
+  -mode int
+    	start mode (0,1)
   -model string
     	model (ONLY if no env var)
   -no-bash
@@ -46,10 +48,9 @@ Usage of bin/orchard-tui:
   -now
     	dont perform startup check
   -placeholder string
-    	placeholder on new conversation (default "random")
+    	placeholder on new conversation
   -plain
     	start with rendering off, making it easier to copy to clipboard (as if you pressed shift+tab)
-  -q	less logging
   -rename-thread value
     	rename current auto-thread to new uuid/name
   -require-confirm value
@@ -74,6 +75,5 @@ Usage of bin/orchard-tui:
     	frames per second (STREAM)
   -user-name string
     	user name used in some places
-  -v	enable log
   -version
     	show version info

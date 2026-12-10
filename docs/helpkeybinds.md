@@ -1,27 +1,35 @@
-# ⌨️ TUI Keybindings
+# Keybindings
 
-Here is a summary of the keybindings available in the TUI interface.
+Use the following keybindings to navigate and interact with the Orchard TUI:
 
-## 🗺️ Page Navigation
+## Navigation
+- `ctrl+1` - Return to Page 1
+- `ctrl+2` - Go to Page 2
+- `ctrl+3` - Go to Page 3
+- `ctrl+4` - Go to Page 4
+- `ctrl+5` - Go to Page 5
+- `ctrl+right` - Go to next page
+- `ctrl+left` - Go to previous page
+- `shift+tab` - Toggle Markdown rendering
 
-Use these shortcuts to navigate between different views:
+## Text Input & Editing
+- `Enter` - Submit message (or trigger command/slash)
+- `Shift+Enter` - Insert a new line
+- `Backspace` - Delete character
+- `Esc` - Cancel generation / Focus textarea
+- `ctrl+x` - Reset textarea
+- `ctrl+z` - Suspend the application
 
-*   **`Ctrl+1`**: Go to Chat View (Page 1)
-*   **`Ctrl+2`**: Go to Recent Request View (Page 2)
-*   **`Ctrl+3`**: Go to Recent Response View (Page 3)
-*   **`Ctrl+4`**: Go to Recent Sticky System Prompt View (Page 4)
+## Scrolling & Viewport
+- `up` / `pgup` - Scroll up
+- `down` - Scroll down
+- `pgdown` - Scroll down
+- `home` - Scroll to top (if cursor is at start)
+- `end` - Scroll to bottom
 
-## 📝 Input and Editing
+## System
+- `ctrl+q` - Quit the application
+- `ctrl+c` - Cancel current generation
 
-*   **`Shift+Enter`**: Insert a new line.
-*   **`Shift+Tab`**: Toggle Markdown Rendering mode.
-*   **`Up` / `PgUp`**: Move up in the view.
-*   **`Down` / `PgDown` / `End`**: Move down in the view.
-*   **`Home`**: Go to the top of the view.
-
-## 🛑 Actions
-
-*   **`Ctrl+C` or `Esc`**: Cancel the current operation or action.
-*   **`Ctrl+Q`**: Quit the entire interface.
-*   **`Enter`**: Submit the current input message.
-*   **`/` (Slash Commands)**: Execute specific commands (e.g., `/help`).
+## Mouse
+- `MouseWheel` - Scroll viewport

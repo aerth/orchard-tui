@@ -27,8 +27,8 @@ genhelpslash:
 	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpslash.md based on ./slashcommands.go file. use nice markdown."
 genhelpkeybinds:
 	rm -f docs/helpkeybinds.md
-	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpkeybinds.md based on ./tui.go file. use nice markdown."
-genhelp: gen genhelpflags genhelpslash
+	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpkeybinds.md based on ./tuiloop.go file. use nice markdown."
+genhelp: gen genhelpflags genhelpslash genhelpkeybinds
 
 docker:
 	test ! -d tmp/otools || git -C tmp/otools pull origin master
