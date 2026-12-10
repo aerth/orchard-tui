@@ -247,6 +247,8 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 	case mllm.ChatRequest: // for debug page
 		m.mostRecentRequest = &msg
 		return m, nil
+	case warning:
+		return m.WithTextMessage(string(msg)), nil
 	case string:
 		return m.WithTextMessage(msg), nil
 	case error:

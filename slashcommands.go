@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
+	"log/slog"
 	"net/url"
 	"os"
 	"os/exec"
@@ -122,6 +124,10 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "update":
 		go func() {
+			slog.Info("started update...")
+			defer func() {
+				slog.Info("finished update...")
+			}()
 			binDir, _ := os.Executable()
 			if binDir != "" {
 				binDir = filepath.Dir(binDir)
@@ -132,15 +138,17 @@ func (m *model) SlashCommandHandler(s string) (tea.Model, tea.Cmd) {
 			if os.Getenv("GOBIN") == "" && binDir != "" {
 				cmd.Env = append(cmd.Env, "GOBIN="+binDir)
 			}
+			cmd.Stdout = log.Writer()
+			cmd.Stderr = log.Writer()
 			go global.SendFunc(warning("Updating Orchard now in the background. Do not close the program yet. Usually takes a minute or two to download and compile."))
-			out, err := cmd.Output()
+			err := cmd.Run()
 			if err != nil {
 				go global.SendFunc(err)
 				return
 			}
-			global.SendFunc(warning("Completed upgrade, now have latest version of Orchard TUI installed, restart to use the new one.\n\nBuild log:\n" + string(out)))
+			global.SendFunc(warning("Completed upgrade, now have latest version of Orchard TUI installed, restart to use the new one"))
 		}()
-		return m, nil
+		return *m, nil
 	case "version":
 		return m.printf("%s %s", version, gitcommit), nil
 	case "buildinfo":
