@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"runtime/debug"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/visions"
+	"github.com/atotto/clipboard"
 )
 
 // View see [model.Update] [model.Init]
@@ -58,7 +60,7 @@ func (m *model) viewPage1() tea.View {
 			if len(m.messages) != len(m.convo) {
 				panic("oops")
 			}
-			rr := m.rr
+			rr := m.rr // updated in [model.Update] every [tuilite.TickMsg] in [model.regenRR]
 			v.Content = viewportView + "\n" + rr + m.textarea.View()
 			c := m.textarea.Cursor()
 			if c != nil {
@@ -212,7 +214,7 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		m.mostRecentSystemPrompt = string(msg)
 		return m, nil
 	case CompressedConvo:
-		newconvo := msg.M
+		newconvo := msg.M.WithoutAux() // remove aux too
 		slog.Warn("received a compressed convo", "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
 		if m.ocfg.DB != nil {
 			ctx := context.TODO()
@@ -236,7 +238,11 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		rendering.RenderSlicePair(m.startAt, m.convo[m.startAt:], m.messages[m.startAt:], rendering.FormatMessage)
 		m.WithTextMessage("Compressed.")
 		m.renderConvo(false)
-		return m, nil
+		wd, err := os.Getwd()
+		if err != nil {
+			wd = "???"
+		}
+		return m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think)
 	case os.Signal:
 		slog.Info("signal received:", "sig", msg)
 		global.cancelGen(fmt.Errorf("received signal: %s", msg.String()))
@@ -347,13 +353,36 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+x":
 			m.textarea.Reset()
 			return m.UpdateBoth()
+		case "ctrl+v":
+			clip, err := clipboard.ReadAll()
+			if err != nil {
+				return m.WithError(Errorf("%w", err)), nil
+			}
+			isImage := false
+			x := http.DetectContentType([]byte(clip))
+			isImage = strings.HasPrefix(x, "image/")
+			if isImage {
+				_ = m.pendingAttachImages
+				m.pendingAttachImageBytes = append(m.pendingAttachImageBytes, []byte(clip))
+				slog.Info("attached image", "size", len(clip))
+				return m, nil
+			}
+			m.textarea.InsertString(clip)
+			return m, nil
 		case "ctrl+c", "esc":
 			isrun := global.isRunning.Load() > 0
 			// cancel gen first
 			global.cancelGen(fmt.Errorf("user pressed ctrl+c to cancel"))
+			hadImages := len(m.pendingAttachImages)+len(m.pendingAttachImageBytes) != 0
+			m.pendingAttachImages = nil
+			m.pendingAttachImageBytes = nil
+			focused := m.textarea.Focused()
 			m.textarea.Focus()
+			if !isrun && (!focused || hadImages) { // no new message line needed
+				return m, nil
+			}
 			if !isrun {
-				return m.WithTextMessage("Run cancelled. Press Ctrl+Q to quit"), nil
+				return m.WithTextMessage("There are no activity to cancel. Press Ctrl+Q to quit"), nil
 			}
 			// handle repeated ctrl+c to quit
 			return m.WithTextMessage("Run cancelled. Press Ctrl+Q to quit"), nil
@@ -420,6 +449,10 @@ func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
 					return m.WithError(err), nil
 				}
 				m.pendingAttachImages = nil
+			}
+			if len(m.pendingAttachImageBytes) != 0 {
+				usermsg.Images = append(usermsg.Images, m.pendingAttachImageBytes...)
+				m.pendingAttachImageBytes = nil
 			}
 			m.appendConvoMessage(*usermsg, "")
 			m.renderConvo(false)

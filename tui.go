@@ -116,7 +116,7 @@ func emojiRoleMap() map[string]string {
 	}
 }
 
-func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, reverse bool) string {
+func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, reverse bool, nimage int) string {
 	if width == 0 {
 		return ""
 	}
@@ -130,6 +130,9 @@ func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, rever
 		}
 	}
 	suf := fmt.Sprintf("[%d][%d tokens]", convosize, totaltokens)
+	if nimage != 0 {
+		suf += fmt.Sprintf(" [%d image]", nimage)
+	}
 	if len(suf) >= width {
 		return ""
 	}
@@ -284,7 +287,8 @@ func newInitMessage(e mllm.E, wd string, think any) tea.Cmd {
 }
 
 func (m *model) regenRR() {
-	rr := getRR(m.convo, m.Size.Width, true, m.isblinking, true)
+	nimage := len(m.pendingAttachImages) + len(m.pendingAttachImageBytes)
+	rr := getRR(m.convo, m.Size.Width, true, m.isblinking, true, nimage)
 	if rr != "" {
 		rr, _, _ = strings.Cut(rr, "\n") // single line
 		rr += "\n"
@@ -316,7 +320,7 @@ func (m *model) UpdateViewport(msg any, key string) (tea.Model, tea.Cmd) {
 		m.mkview()
 		return *m, nil
 	}
-	slog.Error("should not have sent", "typ", fmt.Sprintf("%T", msg), "x", key)
+	slog.Error("should not have sent viewport update", "typ", fmt.Sprintf("%T", msg), "x", key)
 	return *m, nil
 }
 
@@ -457,14 +461,15 @@ type model struct {
 	rr string // one line
 	// state
 
-	pendingAttachImages    []string
-	mostRecentRequest      *mllm.ChatRequest
-	mostRecentResponse     *mllm.ChatResponse
-	mostRecentSystemPrompt string
-	hasDarkBG              bool
-	recentroles            []string
-	isblinking             bool
-	latestUpdate           any
+	pendingAttachImageBytes [][]byte // TODO: use this instead of paths
+	pendingAttachImages     []string // TODO: read file immediately, use Bytes instead
+	mostRecentRequest       *mllm.ChatRequest
+	mostRecentResponse      *mllm.ChatResponse
+	mostRecentSystemPrompt  string
+	hasDarkBG               bool
+	recentroles             []string
+	isblinking              bool
+	latestUpdate            any
 
 	Size         Size
 	SidebarWidth int
