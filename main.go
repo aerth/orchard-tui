@@ -643,7 +643,7 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 func isCommandWord(val string) bool {
 	for arg := range strings.FieldsSeq(val) {
 		switch arg {
-		case "help", "exit", ":q", ":quit":
+		case "help", "exit", ":q", ":quit", "cd":
 			return true
 		}
 		break // first word only
