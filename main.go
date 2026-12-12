@@ -599,6 +599,7 @@ func main2() error {
 		_, _ = os.Stdin.Read([]byte{0})
 	}
 	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
+	time.Sleep(time.Second / 2) // TODO: fix race
 	m, err := p.Run()
 	if !config.DontPrintExit {
 		if m2, ok := m.(model); ok {
