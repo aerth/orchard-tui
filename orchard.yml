@@ -2,18 +2,13 @@
 # if found in current directory, provides useful customization options
 toolhooks:
   apply_patch_id: make lint
-  notify_send: echo
   all: notify-send "ToolCall-$TOOL_NAME" "$TOOL_ARGS"
 args:
   all:
-    - "--temperature"
-    - "0.8"
   orchard-tui:
-    - "--placeholder"
-    - ""
     - "--now"
   orchard-io:
-    - "-qqq"
 env:
   DEBUG_LLM: 2
+  ORCHARD_TUI_DEBUG: 1
 #  ORCHARD_NOW: 1
