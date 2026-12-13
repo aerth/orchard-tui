@@ -19,7 +19,6 @@ import (
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard-tui/pkg/uistream"
-	"github.com/aerth/orchard/pkg/compactor"
 	"github.com/aerth/orchard/pkg/visions"
 	"github.com/atotto/clipboard"
 )
@@ -218,7 +217,6 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		m.mostRecentSystemPrompt = string(msg)
 		return m, nil
 	case CompressedConvo:
-		_ = compactor.V1
 		newconvo := msg.M.WithoutAux() // remove aux too
 		slog.Warn("received a compressed convo", "current_size", len(m.convo), "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
 		m.WithTextMessage("The conversation has been compressed.")
@@ -425,7 +423,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			if strings.TrimSpace(val) == "" {
 				return m, nil
 			}
-			if val[0] == '/' || val[0] == '!' || val[0] == ':' || isCommandWord(val) {
+			if isCommandWord(val) {
 				m.textarea.Reset()
 				return m.SlashCommandHandler(val)
 			}
