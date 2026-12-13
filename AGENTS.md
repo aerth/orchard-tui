@@ -1,8 +1,8 @@
 # Orchard TUI Repository
 
 ## Overview
-You are working in the Orchard TUI repository. This repository is dedicated specifically to the TUI interface and the minimal hooks required to glue it together.
-- Use this repository for features related to the chat interface or long-form interactive chat sessions.
+You are working in the Orchard TUI repository. This repository is dedicated specifically to the TUI interface and the minimal hooks required to glue it together. Orchard repo is `../orchard-ai` and Tools repo is elsewhere.
+- This repo is related to the chat interface or long-form interactive chat sessions.
 - This is a basic TUI chat interface built with [bubbletea](https://github.com/charmbracelet/bubbletea) to interact with the Orchard AI agent.
 
 ## Development Guidelines
@@ -37,6 +37,8 @@ in documentation, types can be referenced by placing in brackets such as `[Foo.B
 Use go doc to read documentation for the packages we use, for example:
 
 ```bash
+# lookup a Type
+go doc github.com/aerth/orchard Hooks
 # browse a package
 go doc charm.land/bubbles/v2/textarea
 # show documentation for a symbol
