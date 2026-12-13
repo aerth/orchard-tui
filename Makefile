@@ -23,14 +23,11 @@ gen: build
 install:
 	install bin/orchard-tui ~/bin/
 genhelpflags:
-	rm -f docs/helpflags.md
-	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpflags.md based on ./flags.txt file. use nice markdown."
+	bash ./contrib/regenerate_docs.bash flags
 genhelpslash:
-	rm -f docs/helpslash.md
-	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpslash.md based on ./slashcommands.go file. use nice markdown."
+	bash ./contrib/regenerate_docs.bash slash
 genhelpkeybinds:
-	rm -f docs/helpkeybinds.md
-	ORCHARD_TOOLS=../otools orchard-io <<<"for our TUI, use create_file to update docs/helpkeybinds.md based on ./tuiloop.go file. use nice markdown."
+	bash ./contrib/regenerate_docs.bash keybinds
 genhelp: gen genhelpflags genhelpslash genhelpkeybinds
 
 docker:
