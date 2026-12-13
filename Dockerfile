@@ -17,12 +17,14 @@ LABEL org.opencontainers.image.url="https://github.com/aerth/orchard-tui"
 RUN apt update && apt upgrade -y && apt install -y bash bat gum curl wget jq html2text sqlite3
 RUN cd /bin/ && ln -s batcat bat || true
 RUN useradd username
-RUN mkdir -p /home/username && chown 1000:1000 /home/username
+RUN mkdir -p /home/username/.local/state/orchard && chown -R 1000:1000 /home/username
 RUN mkdir /src && chown 1000:1000 /src
 COPY ./tmp/otools /home/username/src/otools
 RUN chown -R 1000:1000 /home/username
 # cache above
 COPY --from=builder /src/orchard-tui/bin/orchard-tui /bin/
 USER 1000:1000
+ENV HOME=/home/username
+VOLUME ["/src"]
 WORKDIR /src
 ENTRYPOINT ["/bin/orchard-tui"]
