@@ -2,6 +2,8 @@
 package chatmodel
 
 import (
+	"log/slog"
+
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
@@ -24,6 +26,7 @@ func (m M) Init() tea.Cmd {
 
 // Update implements [tea.Model].
 func (m M) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	slog.Info("update CM")
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.vp.SetWidth(msg.Width)
