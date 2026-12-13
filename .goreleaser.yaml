@@ -39,10 +39,10 @@ nfpms:
       - html2text
       - curl
     contents:
-      - src: ./README.md.gz
-        dst: /usr/share/doc/orchard/orchard-tui.README.gz
-      - src: ./LICENSE.gz
-        dst: /usr/share/doc/orchard/orchrd-tui.LICENSE.gz
+      - src: ./README.md
+        dst: /usr/share/doc/orchard/orchard-tui.README.md
+      - src: ./LICENSE
+        dst: /usr/share/doc/orchard/orchrd-tui.LICENSE
 
 checksum:
   name_template: "checksums.txt"
