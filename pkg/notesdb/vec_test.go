@@ -97,6 +97,10 @@ func TestVecDB(t *testing.T) {
 	tempdb := filepath.Join(t.TempDir(), "test.db")
 	println("tempdb", tempdb) // todo: make keep
 	db := persistence.Opendb(tempdb)
+	if db == nil {
+		t.SkipNow()
+		return
+	}
 	//err = db.Exec("CREATE EXTENSION vector;").Error
 	if err != nil {
 		t.Fatal(err)

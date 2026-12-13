@@ -337,8 +337,10 @@ func start() {
 			mllm.Defaults.Thread = mllm.ThreadHasher(wd) // use hash(currentdir) as thread uuid
 		}
 		db := persistence.Opendb(dbfile) // open sqlite file
-		global.gdb = db
-		global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
+		if db != nil {
+			global.gdb = db
+			global.gdbx = gorm.G[mllm.ChatMessage](global.gdb)
+		}
 	}
 	if err := main2(); err != nil {
 		if errors.Is(err, ErrConfig) {
