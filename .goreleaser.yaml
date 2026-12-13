@@ -65,7 +65,6 @@ signs:
 snapshot:
   version_template: "{{ incpatch .Version }}-dev"
 
-
 release:
   github:
     owner: aerth

@@ -36,10 +36,10 @@ jobs:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        if: success()
+        if: success() && startsWith(github.ref, 'refs/tags/')
         with:
           version: '~> v2'
-          args: release --clean --skip=docker --config=.goreleaser.dev.yaml
+          args: release --clean --skip=docker --config=.goreleaser.dev.yaml --tag=${{ github.ref_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
