@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aerth/mostly/mllm"
+	vec "github.com/asg017/sqlite-vec-go-bindings/cgo"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -16,14 +17,13 @@ func Opendb(dbfile string) *gorm.DB {
 	if dbfile == "" {
 		return nil
 	}
+	vec.Auto()
 	db, err := gorm.Open(sqlite.Open(dbfile), &gorm.Config{})
 	if err != nil {
 		slog.Error("opening db failed, will proceed with no persistence", "err", err)
 		time.Sleep(time.Second * 2)
 		return nil
 	}
-	slog.Info("opened db...", "thread", mllm.Defaults.Thread.String())
-
 	if err := db.AutoMigrate(&mllm.ChatMessage{}); err != nil {
 		slog.Error("db migrations failed", "err", err)
 		Closedb(db)
