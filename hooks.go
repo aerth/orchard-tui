@@ -12,7 +12,7 @@ import (
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard-tui/pkg/uistream"
-	"github.com/aerth/orchard/pkg/compactor"
+	"github.com/aerth/orchard/pkg/compression"
 )
 
 // hookitup REPLACES ALL HANDLERS
@@ -94,7 +94,7 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 		x.Options = new(*x.Options)
 		x.Options.Debug = 2
 		ctx = mllm.WithClient(ctx, x)
-		xconvo, err := compactor.V1(ctx, convo)
+		xconvo, err := compression.V1(ctx, convo)
 		// handle UI sync in AfterCompress
 		return xconvo, err
 	}
