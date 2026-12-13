@@ -544,10 +544,8 @@ func main2() error {
 
 	// UI
 
-	go func() {
-		hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout) // slow
-		rendering.SetMdRend(hasDarkBG, 0)
-	}()
+	hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout) // slow
+	rendering.SetMdRend(hasDarkBG, 0)
 
 	var p *tea.Program
 	if startMode == 0 {
