@@ -1,46 +1,49 @@
-Here is a new version of `docs/helpkeybinds.md` based on the keybindings found in `tuiloop.go`.
+Based on the `tuiloop.go` file, here is a new version of `docs/helpkeybinds.md`.
 
 ```markdown
-# Keyboard Shortcuts
+# Help - Keybinds
 
-Use the following keybindings to navigate and interact with the Orchard TUI.
+This document provides a list of available keybinds and shortcuts for Orchard.
 
-## General Controls
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+Q` | **Quit** - Cancel current generation (if running) and exit the application. |
-| `Ctrl+C` | **Cancel** - Stop the current generation. If no activity is running, shows a notification. |
-| `Ctrl+Z` | **Suspend** - Suspend the current process. |
-| `Shift+Enter` | **New Line** - Insert a newline character into the textarea. |
-| `Ctrl+X` | **Clear** - Reset the current textarea input. |
-| `Ctrl+V` | **Paste** - Paste from the system clipboard. (Detects and handles images if applicable). |
+## Navigation & Interface
 
-## Navigation & View
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+1` | **Page 1** - Switch to the first page (Chat). |
-| `Ctrl+2` | **Page 2** - Switch to the second page. |
-| `Ctrl+3` | **Page 3** - Switch to the third page. |
-| `Ctrl+4` | **Page 4** - Switch to the fourth page. |
-| `Ctrl+5` | **Page 5** - Switch to the fifth page. |
-| `Ctrl+Right` | **Next Page** - Advance to the next view page. |
-| `Ctrl+Left` | **Prev Page** - Return to the previous view page. |
-| `Ctrl+Tab` | **Toggle Sidebar** - Show or hide the sidebar. |
-| `Shift+Tab` | **Toggle Rendering** - Toggle Markdown rendering styles. |
+| Keybind | Action | Description |
+| :--- | :--- | :--- |
+| `ctrl+1` | Jump to Page 1 | Return to the chat page. |
+| `ctrl+2` | Jump to Page 2 | Jump to page 2. |
+| `ctrl+3` | Jump to Page 3 | Jump to page 3. |
+| `ctrl+4` | Jump to Page 4 | Jump to page 4. |
+| `ctrl+5` | Jump to Page 5 | Jump to page 5. |
+| `ctrl+left` | Previous Page | Move to the previous page (minimum page 4). |
+| `ctrl+right` | Next Page | Move to the next page (maximum page 5). |
+| `ctrl+tab` | Toggle Sidebar | Toggle the width of the sidebar. |
+| `shift+tab` | Toggle Markdown | Toggle Markdown rendering. |
 
-## Scrolling
-| Key | Action |
-| --- | --- |
-| `Up` / `PgUp` | Scroll view up and unlock "Sticky Bottom". |
-| `Down` / `PgDn` | Scroll view down. |
-| `Home` | Scroll to the top of the view (if cursor is at the start). |
-| `End` | Scroll to the bottom and lock "Sticky Bottom". |
-| `Mouse Wheel` | Standard vertical scrolling. |
+## Editing & Text Input
 
-## Input
-| Key | Action |
-| --- | --- |
-| `Enter` | **Submit** - Send the current textarea content as a message (or execute a command if it starts with `/`). |
-| `Backspace` | Standard backspace functionality. |
-| `Paste` | Standard paste functionality (handled by the textarea). |
+| Keybind | Action | Description |
+| :--- | :--- | :--- |
+| `enter` | Send Message | Send the entered message (triggers generation if not empty). |
+| `shift+enter` | Insert New Line | Insert a newline character without sending the message. |
+| `ctrl+v` | Paste from Clipboard | Paste content from your system clipboard. |
+| `ctrl+x` | Reset Textarea | Clear the current text input. |
+| `backspace` | Delete Character | Standard backspace input. |
+
+## Controls & Execution
+
+| Keybind | Action | Description |
+| :--- | :--- | :--- |
+| `ctrl+c` | Cancel Generation | Stop the current generation process. |
+| `ctrl+q` | Quit | Exit the Orchard TUI application. |
+| `ctrl+z` | Suspend | Suspend the current session. |
+
+## Scrolling & Viewport
+
+| Keybind | Action | Description |
+| :--- | :--- | :--- |
+| `up` / `pgup` | Scroll Up | Scroll the viewport upwards. |
+| `down` / `pgdown` | Scroll Down | Scroll the viewport downwards. |
+| `home` | Go to Top | Jump to the top of the viewport (if focused on content). |
+| `end` | Go to Bottom | Jump to the bottom of the viewport. |
+| `mousewheel` | Scroll | Scroll through the conversation history. |
 ```
