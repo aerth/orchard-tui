@@ -23,7 +23,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/bgjobs"
-	"github.com/aerth/orchard/pkg/compactor"
+	"github.com/aerth/orchard/pkg/compression"
 )
 
 func (m *model) addNewM(msg mllm.ChatMessage) {
@@ -73,7 +73,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	}
 
 	args := strings.Fields(cmd)
-	if !isShell && !isCmd && !isVcmd {
+	if !isShell && !isCmd && !isVcmd && !isCommandWord(cmd) {
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
 	}
 	if !isCmd && args[0] == "cd" { // prevent misleading successful "!cd" exit code
@@ -124,31 +124,18 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.addPendingImage(args[1])
 		return *m, nil
 	case "update":
-		go func() {
-			slog.Info("started update...")
-			defer func() {
-				slog.Info("finished update...")
-			}()
-			binDir, _ := os.Executable()
-			if binDir != "" {
-				binDir = filepath.Dir(binDir)
-			}
-
-			cmd := exec.Command("go", "install", "-v", "github.com/aerth/orchard-tui@latest")
-			cmd.Env = os.Environ()
-			if os.Getenv("GOBIN") == "" && binDir != "" {
-				cmd.Env = append(cmd.Env, "GOBIN="+binDir)
-			}
-			cmd.Stdout = log.Writer()
-			cmd.Stderr = log.Writer()
-			go global.SendFunc(warning("Updating Orchard now in the background. Do not close the program yet. Usually takes a minute or two to download and compile."))
-			err := cmd.Run()
-			if err != nil {
-				go global.SendFunc(err)
-				return
-			}
-			global.SendFunc(warning("Completed upgrade, now have latest version of Orchard TUI installed, restart to use the new one"))
-		}()
+		go doUpdate()
+		return *m, nil
+	case "tools":
+		if len(args) == 1 {
+			return m.printf("Available tools:\n%s", strings.Join(m.ocfg.Toolbox.Names(), "\n")), nil
+		}
+		switch args[1] {
+		case "update":
+			return m.printf("Not implemented"), nil
+		case "install":
+			return m.printf("Not implemented"), nil
+		}
 		return *m, nil
 	case "version":
 		return m.printf("%s %s", version, gitcommit), nil
@@ -281,13 +268,13 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		cctx = mllm.WithClient(cctx, m.ocfg.E)
 		ccfg := *m.ocfg
 		hookitup(&ccfg, &uistream.PendingStreamTUI{
-			From:   compactor.CompressorName,
+			From:   compression.CompressorName,
 			Thread: m.threadID,
 		})
 		cctx = orchard.WithConfig(cctx, ccfg)
 		m.WithTextMessage("started compression.. please wait before sending a new message")
 		return *m, func() tea.Msg {
-			convo, err := compactor.V1(cctx, a)
+			convo, err := compression.V1(cctx, a)
 			if err != nil {
 				return err
 			}
@@ -379,4 +366,30 @@ func MessageIDs(msgs []mllm.ChatMessage) IDs {
 		a[i] = msgs[i].MessageID
 	}
 	return a
+}
+
+func doUpdate() {
+	slog.Info("started update...")
+	defer func() {
+		slog.Info("finished update...")
+	}()
+	binDir, _ := os.Executable()
+	if binDir != "" {
+		binDir = filepath.Dir(binDir)
+	}
+
+	cmd := exec.Command("go", "install", "-v", "github.com/aerth/orchard-tui@latest")
+	cmd.Env = os.Environ()
+	if os.Getenv("GOBIN") == "" && binDir != "" {
+		cmd.Env = append(cmd.Env, "GOBIN="+binDir)
+	}
+	cmd.Stdout = log.Writer()
+	cmd.Stderr = log.Writer()
+	go global.SendFunc(warning("Updating Orchard now in the background. Do not close the program yet. Usually takes a minute or two to download and compile."))
+	err := cmd.Run()
+	if err != nil {
+		go global.SendFunc(err)
+		return
+	}
+	global.SendFunc(warning("Completed upgrade, now have latest version of Orchard TUI installed, restart to use the new one"))
 }
