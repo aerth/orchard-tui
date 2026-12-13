@@ -127,6 +127,9 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	case tea.BlurMsg:
 		slog.Info("blurred")
 		return m, nil
+	case NewRR:
+		m.rr = string(msg)
+		return m, nil
 	case tea.MouseWheelMsg: // scroll mouse
 		if msg.String() != "wheeldown" {
 			m.Stickybottom = false
@@ -197,9 +200,9 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		slog.Info("background color discovered", "color", msg.String(), "dark", m.hasDarkBG)
 		switch m.hasDarkBG {
 		case false:
-			m.textarea.SetStyles(textarea.DefaultLightStyles())
+			m.textarea.SetStyles(DefaultLightStyles())
 		default:
-			m.textarea.SetStyles(textarea.DefaultDarkStyles())
+			m.textarea.SetStyles(DefaultDarkStyles())
 		}
 		if global.isRunning.Load() == 0 {
 			m.textarea.Focus()
@@ -464,4 +467,16 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			return m.UpdateTextarea(msg)
 		}
 	}
+}
+
+func DefaultDarkStyles() textarea.Styles {
+	x := textarea.DefaultDarkStyles()
+	x.Focused.CursorLine = x.Focused.Text
+	return x
+}
+
+func DefaultLightStyles() textarea.Styles {
+	x := textarea.DefaultLightStyles()
+	x.Focused.CursorLine = x.Focused.Text
+	return x
 }
