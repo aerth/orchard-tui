@@ -59,6 +59,7 @@ signs:
     #
     id: signed
     signature: '${artifact}.sig'
+    args: ["--batch", "-u", "{{ .Env.GPG_FINGERPRINT }}", "--output", "${signature}", "--detach-sign", "${artifact}"]
     artifacts: all
 
 snapshot:
