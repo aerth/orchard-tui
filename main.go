@@ -40,7 +40,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard-tui/pkg/welcomepage"
 	"github.com/aerth/orchard/pkg/builtintools"
-	"github.com/aerth/orchard/pkg/compactor"
+	"github.com/aerth/orchard/pkg/compression"
 	"github.com/aerth/orchard/pkg/orchardenv"
 	"github.com/aerth/orchard/pkg/orchardyml"
 	"github.com/aerth/orchard/pkg/systemprompts"
@@ -95,6 +95,7 @@ func init() {
 var (
 	mainctx, maincancel = context.WithCancelCause(context.Background())
 	stopworld           = context.Background()
+	logfilename         = "/tmp/orchard.json.log"
 )
 
 var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, shift+enter: newline, shift+tab: toggle render, enter: send, use /help for additional help"
@@ -160,6 +161,9 @@ func randomPrompt() string {
 var _ = randomPrompt
 
 func tilde(s string) string {
+	if s == "" {
+		return s
+	}
 	s = strings.Replace(s, "~/", os.ExpandEnv("$HOME")+"/", 1)
 	return os.ExpandEnv(s)
 }
@@ -242,7 +246,7 @@ func main() {
 
 	// command-line flags
 	mllm.Flags()
-	compactor.Flags()
+	compression.Flags()
 	orchard.Flags(sloglvl)
 	orchard.UseFns = true
 	orchard.ExtendedFlags()
@@ -310,8 +314,13 @@ func start() {
 			log.Fatalf("%+v", stackerr.Errorf("%w", err))
 		}
 	}
+
+	// -db flag takes precedence over env
+	if dbfile == "" {
+		dbfile = os.Getenv("ORCHARD_DB")
+	}
+	dbfile = tilde(dbfile)
 	if s := os.Getenv("ORCHARD_DB"); s != "" && dbfile == "" {
-		dbfile = tilde(s)
 		// make parent directory for sqlite file
 		err := os.MkdirAll(filepath.Dir(dbfile), 0o750)
 		if err != nil {
@@ -475,11 +484,12 @@ func main2() error {
 	}
 	fmt.Println("model:          ", ocfg.E.Model)
 	fmt.Println("think:          ", ocfg.Think, orchard.GetDefaults().Think)
-	fmt.Println("tool keep:", compactor.CompactToolOutputLen)
+	fmt.Println("tool keep:", compression.CompactToolOutputLen)
 
 	fmt.Println("current convo size:", len(convo))
 	fmt.Println("max_send:", orchard.GetDefaults().LimitHistory)
-	fmt.Println("compress_freq:", compactor.CompactConvoAtLength)
+	fmt.Println("compress_at_length:", compression.CompactConvoAtLength)
+	fmt.Println("compress_at_tokens:", compression.CompactConvoAtTokens)
 	fmt.Println("tools available:", toolnames)
 	if x := approvals.needsApprovals; len(x) != 0 {
 		fmt.Println("tools requiring confirmation:", x)
@@ -504,7 +514,6 @@ func main2() error {
 	}
 	if !smoketest && !mllm.Defaults.Quiet {
 		// log stuff
-		logfilename := "/tmp/orchard.json.log"
 		logfile, err := os.OpenFile(logfilename, os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o600)
 		if err != nil {
 			log.Printf("fatal: %v", err)
@@ -641,9 +650,20 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 }
 
 func isCommandWord(val string) bool {
+	// check first char
+	if val[0] == '@' || //
+		val[0] == '!' || val[0] == ':' || //
+		(val[0] == '/' && val[1] != '/') || // allow for pasting code with '//' prefix
+		val == "help" {
+		return true
+	}
+	// check first word
+	c := strings.Count(strings.TrimSpace(val), " ")
 	for arg := range strings.FieldsSeq(val) {
 		switch arg {
-		case "help", "exit", ":q", ":quit", "cd":
+		case "cd":
+			return c == 1
+		case "help", "exit", ":q", ":quit":
 			return true
 		}
 		break // first word only
