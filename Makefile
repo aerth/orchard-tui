@@ -28,7 +28,7 @@ genhelpslash:
 	bash ./contrib/regenerate_docs.bash slash
 genhelpkeybinds:
 	bash ./contrib/regenerate_docs.bash keybinds
-genhelp: gen genhelpflags genhelpslash genhelpkeybinds
+genhelp: gen genhelpslash genhelpflags genhelpkeybinds
 
 docker:
 	bash ./contrib/build_docker.bash
