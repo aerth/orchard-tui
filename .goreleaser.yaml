@@ -74,11 +74,11 @@ release:
     - glob: ./contrib/signing-pubkey.asc
       name_template: pubkey.asc
   footer: |
-    ## To import the signing key for installing the package:
+    #### Once: import the signing key (`CC0ADC38A3978D21684DC9292BD0C76B6FE61C85`) for installing the package:
     ```bash
-    curl -Lv https://github.com/aerth/orchard-tui/releases/download/{{ .Tag }}/pubkey.asc | sudo gpg --import
+    curl -fsSL https://github.com/aerth/orchard-tui/releases/download/{{.Tag}}/pubkey.asc | sudo pacman-key --add /dev/stdin && sudo pacman-key --lsign-key 2BD0C76B6FE61C85
     ```
-    ## Installing (arch linux)
+    #### Install/Upgrade (arch linux)
     ```bash
     sudo pacman -U https://github.com/aerth/orchard-tui/releases/download/{{ .Tag }}/orchard-tui_{{ .Version }}_linux_amd64.pkg.tar.zst
     ```
