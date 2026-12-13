@@ -1,11 +1,14 @@
 GIT_TAG := $(shell git tag | sort -V | tail -n 1)
 GIT_COMMIT := $(shell git rev-parse HEAD)
-XLDFLAGS=-X main.version=${GIT_TAG} -X main.gitcommit=${GIT_COMMIT} -X 'main.buildtime=$$(date)'
-XGOFLAGS=-v -trimpath
-build:
+XLDFLAGS=-w -s -X main.version=${GIT_TAG} -X main.gitcommit=${GIT_COMMIT} -X 'main.buildtime=$$(date)'
+XGOFLAGS=-v -trimpath -tags "netgo osusergo"
+build: buildapp buildtests
+buildapp:
 	@echo GOWORK=${GOWORK}
 	go build ${XGOFLAGS} -ldflags="${XLDFLAGS}" -v -o bin/ ./...
-	go test -c -v -o bin/ ./...
+buildtests:
+	@echo GOWORK=${GOWORK}
+	go test -c ${XGOFLAGS} -ldflags="${XLDFLAGS}" -o bin/ ./...
 	# compiled successfully! start with:
 	# bin/orchard-tui -db history.db 2>./orchard.log
 	ls -l bin/*
@@ -31,22 +34,7 @@ genhelpkeybinds:
 genhelp: gen genhelpflags genhelpslash genhelpkeybinds
 
 docker:
-	test ! -d tmp/otools || git -C tmp/otools pull origin master
-	test -d tmp/otools/.git || git clone https://github.com/aerth/orchard-tools tmp/otools
-	docker build --network=host -t orchard:tui .
-	mkdir -p tmp/data
-	@echo built container
-	@test -f ~/.config/orchard/env || echo create ~/.config/orchard/env file to run quick docker test
-	@test ! -f ~/.config/orchard/env || echo docker run --network=host \
-		-v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
-		-v ./tmp/data:/home/username:rw \
-		-v ${HOME}/src/otools:/home/username/src/otools:ro \
-		--hostname "orchard-os" \
-		--env-file ~/.config/orchard/env \
-		--rm \
-		-a STDIN -a STDOUT -a STDERR \
-		-it \
-		orchard:tui <<<"Tell me about this machine, environment. What programs are installed, etc"
+	bash ./contrib/build_docker.bash
 lint:
 	@! golangci-lint run  | grep -v '^0 issues.$$'
 lintfix:

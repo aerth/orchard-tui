@@ -1,0 +1,15 @@
+*.db
+.env
+*
+!cmd
+!pkg
+!embed
+!docs
+!roles
+!go.mod
+!go.sum
+!*.go
+!Makefile
+!flags.txt
+!logo.txt
+!tmp/otools
