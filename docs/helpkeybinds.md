@@ -1,35 +1,46 @@
-# Keybindings
+Here is a new version of `docs/helpkeybinds.md` based on the keybindings found in `tuiloop.go`.
 
-Use the following keybindings to navigate and interact with the Orchard TUI:
+```markdown
+# Keyboard Shortcuts
 
-## Navigation
-- `ctrl+1` - Return to Page 1
-- `ctrl+2` - Go to Page 2
-- `ctrl+3` - Go to Page 3
-- `ctrl+4` - Go to Page 4
-- `ctrl+5` - Go to Page 5
-- `ctrl+right` - Go to next page
-- `ctrl+left` - Go to previous page
-- `shift+tab` - Toggle Markdown rendering
+Use the following keybindings to navigate and interact with the Orchard TUI.
 
-## Text Input & Editing
-- `Enter` - Submit message (or trigger command/slash)
-- `Shift+Enter` - Insert a new line
-- `Backspace` - Delete character
-- `Esc` - Cancel generation / Focus textarea
-- `ctrl+x` - Reset textarea
-- `ctrl+z` - Suspend the application
+## General Controls
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Q` | **Quit** - Cancel current generation (if running) and exit the application. |
+| `Ctrl+C` | **Cancel** - Stop the current generation. If no activity is running, shows a notification. |
+| `Ctrl+Z` | **Suspend** - Suspend the current process. |
+| `Shift+Enter` | **New Line** - Insert a newline character into the textarea. |
+| `Ctrl+X` | **Clear** - Reset the current textarea input. |
+| `Ctrl+V` | **Paste** - Paste from the system clipboard. (Detects and handles images if applicable). |
 
-## Scrolling & Viewport
-- `up` / `pgup` - Scroll up
-- `down` - Scroll down
-- `pgdown` - Scroll down
-- `home` - Scroll to top (if cursor is at start)
-- `end` - Scroll to bottom
+## Navigation & View
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+1` | **Page 1** - Switch to the first page (Chat). |
+| `Ctrl+2` | **Page 2** - Switch to the second page. |
+| `Ctrl+3` | **Page 3** - Switch to the third page. |
+| `Ctrl+4` | **Page 4** - Switch to the fourth page. |
+| `Ctrl+5` | **Page 5** - Switch to the fifth page. |
+| `Ctrl+Right` | **Next Page** - Advance to the next view page. |
+| `Ctrl+Left` | **Prev Page** - Return to the previous view page. |
+| `Ctrl+Tab` | **Toggle Sidebar** - Show or hide the sidebar. |
+| `Shift+Tab` | **Toggle Rendering** - Toggle Markdown rendering styles. |
 
-## System
-- `ctrl+q` - Quit the application
-- `ctrl+c` - Cancel current generation
+## Scrolling
+| Key | Action |
+| --- | --- |
+| `Up` / `PgUp` | Scroll view up and unlock "Sticky Bottom". |
+| `Down` / `PgDn` | Scroll view down. |
+| `Home` | Scroll to the top of the view (if cursor is at the start). |
+| `End` | Scroll to the bottom and lock "Sticky Bottom". |
+| `Mouse Wheel` | Standard vertical scrolling. |
 
-## Mouse
-- `MouseWheel` - Scroll viewport
+## Input
+| Key | Action |
+| --- | --- |
+| `Enter` | **Submit** - Send the current textarea content as a message (or execute a command if it starts with `/`). |
+| `Backspace` | Standard backspace functionality. |
+| `Paste` | Standard paste functionality (handled by the textarea). |
+```
