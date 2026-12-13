@@ -54,7 +54,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository }}:latest
-            ${{ env.REGISTRY }}/${{ github.repository }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ github.repository }}:${{ github.ref_name == 'master' && 'latest' || 'dev' }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
