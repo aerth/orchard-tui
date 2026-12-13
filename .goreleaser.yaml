@@ -20,7 +20,8 @@ builds:
 
 nfpms:
   - maintainer: CI <placeholder@example.com>
-    description: Orchard AI agent Chat Interface (TUI, sqlite)
+    description: |-
+      Orchard AI agent Chat Interface (TUI, sqlite)
     homepage: https://github.com/aerth/orchard-tui
     license: MIT
     formats:
@@ -37,6 +38,11 @@ nfpms:
       - bat
       - html2text
       - curl
+    contents:
+      - src: ./README.md.gz
+        dst: /usr/share/doc/orchard/orchard-tui.README.gz
+      - src: ./LICENSE.gz
+        dst: /usr/share/doc/orchard/orchrd-tui.LICENSE.gz
 
 checksum:
   name_template: "checksums.txt"
