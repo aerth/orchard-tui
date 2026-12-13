@@ -1,4 +1,4 @@
-name: Snapshot Build
+name: Pre-release
 
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
         if: success()
         with:
           version: '~> v2'
-          args: release --snapshot --clean --skip=docker
+          args: release --clean --skip=docker --config .goreleaser.dev.yaml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}

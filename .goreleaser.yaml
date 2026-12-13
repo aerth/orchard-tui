@@ -65,3 +65,9 @@ signs:
 snapshot:
   version_template: "{{ incpatch .Version }}-dev"
 
+
+release:
+  github:
+    owner: aerth
+    name: orchard-tui
+  prerelease: auto
