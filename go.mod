@@ -1,6 +1,6 @@
 module github.com/aerth/orchard-tui
 
-go 1.27.4
+go 1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.2
@@ -8,7 +8,8 @@ require (
 	charm.land/glamour/v2 v2.1.0
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/aerth/mostly v0.5.7
-	github.com/aerth/orchard v0.0.35
+	github.com/aerth/orchard v0.0.36
+	github.com/asg017/sqlite-vec-go-bindings v0.1.6
 	github.com/atotto/clipboard v0.1.4
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.2
