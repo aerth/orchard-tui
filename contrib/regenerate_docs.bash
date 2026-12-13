@@ -5,7 +5,7 @@ supported_files=(
 	keybinds
 )
 prefix="for our TUI, provide a new version of "
-suffix="use nice markdown. do not edit filesystem, only output the markdown of the new version."
+suffix="you may read any files you like, use nice markdown. do not edit filesystem, only output the markdown of the new version."
 declare -A prompts
 prompts["flags"]="$prefix docs/helpflags.md based on ./flags.txt file. $suffix"
 prompts["slash"]="$prefix docs/helpslash.md based on ./slashcommands.go file. $suffix"
