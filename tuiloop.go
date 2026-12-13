@@ -397,6 +397,9 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.syncpage()
 			return m.UpdateBoth()
 		case "down", "pgdown", "up", "pgup":
+			if key == "up" || key == "pgup" {
+				m.Stickybottom = false
+			}
 			//		slog.Info("sent key to vp", "ke", key, "ypos", m.viewport.YPosition, "scroll", m.viewport.ScrollPercent())
 			return m.UpdateViewport(msg, key)
 		case "end":
