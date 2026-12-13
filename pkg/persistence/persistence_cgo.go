@@ -5,6 +5,8 @@ package persistence
 import (
 	"log"
 	"log/slog"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/aerth/mostly/mllm"
@@ -13,10 +15,20 @@ import (
 	"gorm.io/gorm"
 )
 
+// TODO: deduplicate tilde
+func tilde(s string) string {
+	if s == "" {
+		return s
+	}
+	s = strings.Replace(s, "~/", os.ExpandEnv("$HOME")+"/", 1)
+	return os.ExpandEnv(s)
+}
+
 func Opendb(dbfile string) *gorm.DB {
 	if dbfile == "" {
 		return nil
 	}
+	dbfile = tilde(dbfile)
 	vec.Auto()
 	db, err := gorm.Open(sqlite.Open(dbfile), &gorm.Config{})
 	if err != nil {
