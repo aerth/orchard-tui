@@ -282,22 +282,21 @@ func newInitMessage(e mllm.E, wd string, think any, nconvo int) tea.Cmd {
 		str = "(default)"
 	}
 	return tuilite.SendMessage(fmt.Sprintf(
-		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %s\n  Working Dir: %s\n  Thread: %s\n  Convo: %d messages",
-		e.Model, e.Host.Host, str, wd, e.ThreadID, nconvo))
+		"Welcome:\n  Model: %s\n  Provider: %s\n  Think: %s\n  Working Dir: %s\n  Thread: %s\n  Convo: %d messages\n  Orchard TUI: %s",
+		e.Model, e.Host.Host, str, wd, e.ThreadID, nconvo, version))
 }
 
-func (m *model) regenRR() {
+func (m model) regenRR() tea.Msg {
 	nimage := len(m.pendingAttachImages) + len(m.pendingAttachImageBytes)
 	rr := getRR(m.convo, m.Size.Width, true, m.isblinking, true, nimage)
 	if rr != "" {
 		rr, _, _ = strings.Cut(rr, "\n") // single line
-		rr += "\n"
 	}
-	if !m.textarea.Focused() {
-		m.isblinking = !m.isblinking
-	}
-	m.rr = rr
+	rr += "\n"
+	return NewRR(rr)
 }
+
+type NewRR string
 
 // see [model.View]
 func (m *model) UpdateViewport(msg any, key string) (model, tea.Cmd) {

@@ -166,7 +166,6 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		// skip log
 		return m, nil
 	case tuilite.TickMsg:
-		m.regenRR()
 		if !m.textarea.Focused() {
 			m.isblinking = !m.isblinking // for [model.View] to blink things
 		} else {
@@ -179,12 +178,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			//		slog.Info("found resize")
 		}
 		m.recentroles = m.convo[m.startAt:].Roles()
-		return m, tea.Batch(func() tea.Msg {
-			time.Sleep(msg.D)
-			msg.N++
-			msg.T = time.Now()
-			return msg
-		})
+		return m, tea.Batch(m.regenRR, msg.Do)
 	case tea.CursorColorMsg:
 		st := m.textarea.Styles()
 		st.Cursor.Color = msg.Color

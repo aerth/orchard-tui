@@ -45,6 +45,13 @@ type TickMsg struct {
 	D        time.Duration
 }
 
+func (msg TickMsg) Do() tea.Msg {
+	time.Sleep(msg.D)
+	msg.N++
+	msg.T = time.Now()
+	return msg
+}
+
 type FakeMessage struct {
 	Header  string
 	Message string
