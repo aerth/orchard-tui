@@ -24,6 +24,7 @@ func withFps() {
 
 // Flags for TUI/Session see [global] see [mllm.Flags] see [orchard.Flags]
 func Flags(dbfile *string, smoketest *bool) {
+	flag.StringVar(&logfilename, "log-file", logfilename, "path for writing JSON log file")
 	flag.BoolVar(&nowflag, "now", nowflag, "dont perform startup check")
 	flag.IntVar(&startMode, "mode", startMode, "start mode (0,1)")
 	flag.StringVar(&placeholder, "placeholder", placeholder, "placeholder on new conversation")
