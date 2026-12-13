@@ -82,7 +82,7 @@ release:
     #### Install/Upgrade
     ```bash
     sudo pacman -U https://github.com/aerth/orchard-tui/releases/download/{{ .Tag }}/orchard-tui_{{ .Version }}_linux_amd64.pkg.tar.zst
+    ```
 
     ### Other OS
     Download the package (deb,rpm) and install it with your package manager (`apt install ./path/to/file.deb`). Check hashes (checksums.txt) and signature (checksums.txt.sig)
-    ```
