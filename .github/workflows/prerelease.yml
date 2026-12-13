@@ -49,7 +49,7 @@ jobs:
           fi
 
           IFS=. read -r major minor patch <<< "${latest#v}"
-          tag="v${major}.${minor}.$((patch + 1))-dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="v${major}.${minor}.$((patch + 1))-dev.${GITHUB_RUN_NUMBER}"
 
           git tag "$tag" "$GITHUB_SHA"
           git push origin "refs/tags/$tag"
