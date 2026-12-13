@@ -3,12 +3,14 @@ Usage of bin/orchard-tui:
     	switch directory first
   -add-system value
     	add a file to the sticky system prompt
+  -autocompress int
+    	compress conversation after it grows to n tokens (default 0 disable)
+  -autocompress-n int
+    	compress conversation after it grows to n messages (default 0 disable)
+  -autocompress-tool int
+    	compact all tool outputs that are larger than n characters (0 disable, see also --tool-ephemeral) (default 1000)
   -bot-name string
     	bot name used in some places (default "Orchard")
-  -compact-at-length int
-    	compress conversation after it grows to n messages (0 disable)
-  -compact-toolout-size int
-    	compact all tool outputs that are larger than n characters (0 disable) (default 1000)
   -db string
     	path to sqlite db file (optional, for persistence. in-memory usage: "file::memory:?cache=shared")
   -delete-thread value
@@ -35,6 +37,8 @@ Usage of bin/orchard-tui:
     	llm num_ctx (0 does not send to api)
   -llm-seed int
     	llm seed if necessary (0 does not send to api. omitted or -1 is likely 'random') (default -1)
+  -log-file string
+    	path for writing JSON log file (default "/tmp/orchard.json.log")
   -log-level value
     	debug,info,warn,error
   -mode int
@@ -67,6 +71,8 @@ Usage of bin/orchard-tui:
     	conversation thread ID (if applicable)
   -tool value
     	add one or comma/space-separated list of tools to be allowed. may be used multiple times.
+  -tool-ephemeral int
+    	forget tool outputs after this many messages, 0 to disable (default 20)
   -toolhook value
     	add tool hook, a shell cmdline for after running tool by name. (can be used multiple times) in format toolname:commandline. use quotes. for example: --toolhook "apply_patch_id:make lint" or --toolhook "all:make lint"
   -ui-fps value
