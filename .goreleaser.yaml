@@ -53,3 +53,14 @@ changelog:
     exclude:
       - "^docs:"
       - "^testdata:"
+
+signs:
+  - #
+    #
+    id: signed
+    signature: '${artifact}.sig'
+    artifacts: all
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev"
+
