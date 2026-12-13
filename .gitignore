@@ -11,3 +11,4 @@ NOTES.md
 /roles
 foo.go
 TODO.md
+*.tmp
