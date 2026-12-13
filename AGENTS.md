@@ -18,7 +18,7 @@ If the feature is related to the chat interface, or the long-form interactive ch
 
 All rendering-markdown message-to-text related code is in ./pkg/tuilite and ./pkg/rendering/
 There is not much, but all AI-agentic-tool related code is in ./main.go
-All Streaming LLM-to-UI bridge glue is in ./uistream.go
+All Streaming LLM-to-UI bridge glue is in ./pkg/uistream/uistream.go
 Tool Confirmation, Whitelisting in ./prohibition.go
 This is a chat interface. The user can use the commands in slashcommands.go
 
