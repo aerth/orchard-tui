@@ -593,14 +593,8 @@ func (m *model) renderConvo(full bool) {
 		m.latestRenderedIndex = l - 1
 	}
 	t3 = time.Now()
-	// post render
-	//if m.Size.Height != 0 {
-	//	m.viewport.SetHeight(m.Size.Height - 1 - m.textarea.Height())
-	//	m.viewport.SetWidth(m.Size.Width)
-	//	//		m.Size.Dirty = false
-	//}
 	m.viewport.SetContent(strings.Join(m.messages, "\n"))
-	if full || m.Stickybottom {
+	if m.Stickybottom {
 		m.viewport.GotoBottom()
 	}
 }
