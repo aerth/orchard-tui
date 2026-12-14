@@ -1,4 +1,4 @@
-GIT_TAG := $(shell git tag | sort -V | tail -n 1)
+GIT_TAG := $(shell git describe --tags --always --dirty)
 GIT_COMMIT := $(shell git rev-parse HEAD)
 XLDFLAGS=-w -s -X main.version=${GIT_TAG} -X main.gitcommit=${GIT_COMMIT} -X 'main.buildtime=$$(date)'
 XGOFLAGS=-v -trimpath -tags "netgo osusergo"
