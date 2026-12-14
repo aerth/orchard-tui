@@ -91,7 +91,6 @@ type StyleType = int
 var Style1, Style2 ansi.StyleConfig
 
 func Styles(hasDarkBG bool) (ansi.StyleConfig, ansi.StyleConfig) {
-	slog.Info("creating new styles")
 	// Dynamically build the frames
 	customStyle := styles.TokyoNightStyleConfig
 	altStyle := *new(customStyle)
