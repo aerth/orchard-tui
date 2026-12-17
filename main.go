@@ -68,9 +68,7 @@ var license string
 
 var welcomemessage = logo + "\n\n\nWelcome to Orchard AI (Beta)\n" +
 	`
-Copyright (c) 2026 aerth
-
-All Rights Reserved.
+Copyright (c) 2026 aerth  All Rights Reserved.
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
