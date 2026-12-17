@@ -118,7 +118,22 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	default:
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
 	case "help":
-		m.addNewMessage("", "# Help\n"+helpflags+"\n\n"+helpslash+"\n\n"+helpkeybinds)
+		arg1 := ""
+		if argc > 1 {
+			arg1 = args[1]
+		}
+		switch arg1 {
+		case "flags":
+			return m.printf("%s", helpflags), nil
+		case "slash":
+			return m.printf("%s", helpslash), nil
+		case "keybinds":
+			return m.printf("%s", helpkeybinds), nil
+		case "all":
+			return m.printf("%s\n\n%s\n\n%s", helpflags, helpslash, helpkeybinds), nil
+		case "":
+			return m.printf("%s", helpbasic), nil
+		}
 		return *m, nil
 	case "attach", "image", "img":
 		m.addPendingImage(args[1])

@@ -50,7 +50,7 @@ func startGen(ctx context.Context, e orchard.Config, actualconvo mllm.ChatMessag
 	err := e.Run(ctx2, actualconvo)
 	if err != nil {
 		slog.Error("error streaming", "err", err)
-		go global.SendFunc(stackerr.Errorf("%w", err))
+		go global.SendFunc(stackerr.Errorf("Run: %w", err))
 		return
 	}
 	pending.Reset()

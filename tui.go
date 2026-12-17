@@ -193,9 +193,6 @@ func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, rever
 	return ""
 }
 
-// default true
-var altScreen = os.Getenv("ORCHARD_NO_ALTSCREEN") == ""
-
 const (
 	pl1 = ">  Send a message. Ctrl+Q to quit. Shift+Tab to toggle markdown. Try /help"
 	pl2 = ">  Waiting for agent... Press Ctrl+C to halt this run."
@@ -216,16 +213,22 @@ func (m *model) appendConvoMessage(cm mllm.ChatMessage, rendered string) {
 }
 
 var (
-	startupDoPoptop    bool = os.Getenv("ORCHARD_NO_POPTOP") == ""      // useful but...
-	startupDoResumeMsg bool = os.Getenv("ORCHARD_NO_RESUME") == ""      // useful ctx for agent to know yesterday was yesterday.
-	useRandomPrompt         = os.Getenv("ORCHARD_RANDOM_PROMPT") == "1" // useful for lazy testers. does not reload in [reloadEnv]
-	_                       = useRandomPrompt
+	startupDoPoptop    bool        // useful but...
+	startupDoResumeMsg bool = true // useful ctx for agent to know yesterday was yesterday, default on
+
+	useRandomPrompt bool = os.Getenv("ORCHARD_RANDOM_PROMPT") == "1" // useful for lazy testers. does not reload in [reloadEnv]
+	altScreen       bool
+	_               = useRandomPrompt
 )
+
+func init() {
+	reloadEnv() // to deduplicate
+}
 
 func reloadEnv() {
 	startupDoPoptop = os.Getenv("ORCHARD_POPTOP") == "1"
 	startupDoResumeMsg = os.Getenv("ORCHARD_NO_RESUME") == ""
-	altScreen = os.Getenv("ORCHARD_NO_ALTSCREEN") == ""
+	altScreen = os.Getenv("ORCHARD_ALTSCREEN") == "1"
 }
 
 func (m *model) initialize() {

@@ -52,7 +52,7 @@ func TestVisionAttach(t *testing.T) {
 		Role:    "user",
 		Content: "what are the objects [./tmp/placeholder.png]",
 	}
-	err := visions.AttachImages(msg.Content, &msg)
+	err := visions.AttachImages(&msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestVisionReply(t *testing.T) {
 		Role:    "user",
 		Content: "what are the objects [./tmp/placeholder.png]",
 	}
-	err := visions.AttachImages(msg.Content, &msg)
+	err := visions.AttachImages(&msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestVisionJSON(t *testing.T) {
 		Role:    "user",
 		Content: "what are the objects [./tmp/placeholder.png]",
 	}
-	err := visions.AttachImages(msg.Content, &msg)
+	err := visions.AttachImages(&msg)
 	if err != nil {
 		t.Fatal(err)
 	}

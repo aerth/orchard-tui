@@ -246,6 +246,15 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	case string:
 		return m.WithTextMessage(msg), nil
 	case error:
+		if msg == nil {
+			return m, nil
+		}
+		errmsg := msg.Error()
+		if strings.Contains(errmsg, "image") && strings.Contains(errmsg, "not supported") {
+			for i := range m.convo {
+				m.convo[i].Images = nil
+			}
+		}
 		return m.WithError(msg), nil
 	case tea.PasteStartMsg:
 		return m, nil
@@ -432,7 +441,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			}
 			usermsg := mllm.Message{Role: "user", Content: val}.
 				ToThreadMessage(m.userName, m.threadID)
-			if err := visions.AttachImages(val, &usermsg.Message); err != nil {
+			if err := visions.AttachImages(&usermsg.Message); err != nil {
 				return m.WithError(err), nil
 			}
 			if len(m.pendingAttachImages) != 0 {

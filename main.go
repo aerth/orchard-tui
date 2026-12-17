@@ -51,9 +51,6 @@ import (
 //go:embed logo.txt
 var logo string
 
-//go:embed flags.txt
-var flagstxt string
-
 //go:embed docs/helpflags.md
 var helpflags string
 
@@ -62,6 +59,12 @@ var helpslash string
 
 //go:embed docs/helpkeybinds.md
 var helpkeybinds string
+
+//go:embed docs/helpbasic.md
+var helpbasic string
+
+//go:embed LICENSE
+var license string
 
 var welcomemessage = logo + "\n\n\nWelcome to Orchard AI (Beta)\n" +
 	`
@@ -79,7 +82,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.` +
-	"\n--------\nFlags:\n" + flagstxt +
 	"\n--------\nWARNING!! This program is dangerous!" +
 	"\n--------\nSource Code: https://github.com/aerth/orchard" +
 	""
@@ -239,8 +241,8 @@ func main() {
 	log.SetFlags(0)
 
 	// pre-flag pre-dotenv yml load
-	if err := orchardyml.Load(); err != nil {
-		println(err.Error())
+	if err := orchardyml.Load(orchard.Custom.PostToolHookCommands); err != nil {
+		println("Error: read config", err.Error())
 		os.Exit(1)
 	}
 
@@ -252,13 +254,38 @@ func main() {
 	orchard.ExtendedFlags()
 	Flags(&dbfile, &smoketest)
 
-	// parse flags
-	flag.Parse() // orchard flags might change dir
+	flag.Parse()
+
+	// subcommands
+	switch flag.Arg(0) {
+	case "version":
+		fmt.Println(version)
+		os.Exit(0)
+	case "license":
+		fmt.Println(license)
+		os.Exit(0)
+	case "help":
+		flag.Usage()
+		os.Exit(1)
+	default:
+		if flag.NArg() != 0 {
+			println("Error: too many arguments, try: orchard-tui --help")
+			os.Exit(1)
+		}
+	}
 
 	// post-flags
 	withFps() // tui fps mode
 	loadEnv() // load ~/.config/orchard/env or other
+	startupCheck()
 	start()
+}
+
+func startupCheck() {
+	client := mllm.Default() // test env
+	if err := client.ValidateConfig(nil); err != nil {
+		log.Fatalf("%+v", stackerr.Errorf("%w", err))
+	}
 }
 
 func loadEnv() {
@@ -309,10 +336,6 @@ func loadTools(dir string) mllm.Tools {
 func start() {
 	// test env quick first
 	{
-		client := mllm.Default() // test env
-		if err := client.ValidateConfig(nil); err != nil {
-			log.Fatalf("%+v", stackerr.Errorf("%w", err))
-		}
 	}
 
 	// -db flag takes precedence over env
@@ -609,7 +632,7 @@ func main2() error {
 	}
 	go signal.Notify(cancelchan, syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM)
 	m, err := p.Run()
-	if !config.DontPrintExit {
+	if !config.DontPrintExit && altScreen {
 		if m2, ok := m.(model); ok {
 			// print whole convo to stderr
 			for i := range m2.messages {
