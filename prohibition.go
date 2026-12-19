@@ -11,16 +11,20 @@ import (
 	"github.com/aerth/mostly/mllm"
 )
 
+// Approval is a request to approve a tool for confirmation
 type Approval struct {
 	uuid.UUID
 	Approved bool
 	From     string
 }
+
+// ApprovalRequest is a request to approve a tool for confirmations
 type ApprovalRequest struct {
 	uuid.UUID
 	Reason string
 }
 
+// createRequest creates a new approval request
 func createRequest(reason string) ApprovalRequest {
 	x := ApprovalRequest{UUID: uuid.New(), Reason: reason}
 	approvals.mu.Lock()
@@ -29,6 +33,7 @@ func createRequest(reason string) ApprovalRequest {
 	return x
 }
 
+// isResolved checks if an approval is resolved
 func isResolved(id uuid.UUID) bool {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
@@ -36,6 +41,7 @@ func isResolved(id uuid.UUID) bool {
 	return ok
 }
 
+// getResolved returns an approval if it is resolved
 func getResolved(id uuid.UUID) Approval {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
@@ -43,6 +49,7 @@ func getResolved(id uuid.UUID) Approval {
 	return approval
 }
 
+// doApproval sets an existing approval Approved to true.
 func doApproval(from string, id uuid.UUID, approve bool) bool {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
@@ -65,6 +72,7 @@ var approvals = struct {
 	approved: map[uuid.UUID]Approval{},
 }
 
+// FilterTools filters out tools that are not allowed based on the current approval state.
 func FilterTools(v []mllm.Tool) mllm.Tools {
 	return slices.DeleteFunc(slices.Clone(v), IsNotAllowedTool)
 }
@@ -74,6 +82,7 @@ func IsNotAllowedToolSpec(v json.RawMessage) bool {
 	return IsNotAllowedTool(t)
 }
 
+// IsNotAllowedTool checks if a tool name is allowed based on the current approval state.
 func IsNotAllowedTool(t mllm.Tool) bool {
 	a := approvals.allowedToolNames
 	if len(a) == 0 {
