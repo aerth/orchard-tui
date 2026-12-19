@@ -70,7 +70,7 @@ release:
     owner: aerth
     name: orchard-tui
   prerelease: auto
-  draft: {{ ne .Prerelease "" }}
+  draft: false
   extra_files:
     - glob: ./contrib/signing-pubkey.asc
       name_template: pubkey.asc
