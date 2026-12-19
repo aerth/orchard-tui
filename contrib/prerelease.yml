@@ -71,6 +71,8 @@ release:
     name: orchard-tui
   prerelease: auto
   draft: true
+  replace_existing_draft: true
+  prerelease: true
   extra_files:
     - glob: ./contrib/signing-pubkey.asc
       name_template: pubkey.asc
