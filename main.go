@@ -39,6 +39,7 @@ import (
 	"github.com/aerth/orchard-tui/pkg/skillfinder"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard-tui/pkg/welcomepage"
+	"github.com/aerth/orchard/pkg/bgjobs"
 	"github.com/aerth/orchard/pkg/builtintools"
 	"github.com/aerth/orchard/pkg/compression"
 	"github.com/aerth/orchard/pkg/orchardenv"
@@ -90,6 +91,7 @@ var startMode = 0
 
 func init() {
 	welcomepage.SetWelcomeMessage(welcomemessage + "\n" + warningmessage)
+	toolboxes.BackgroundToolWrapFunc = bgjobs.BgwrapV1
 }
 
 var (
