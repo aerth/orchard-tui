@@ -1,0 +1,89 @@
+version: 2
+
+project_name: orchard-tui
+builds:
+  - env:
+      - CGO_ENABLED=1
+    goos:
+      - linux
+    goarch:
+      - amd64
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+    flags:
+      - -v
+      - -trimpath
+    main: ./
+    binary: orchard-tui
+    tool: "go"
+
+nfpms:
+  - maintainer: CI <placeholder@example.com>
+    description: |-
+      Orchard AI agent Chat Interface (TUI, sqlite)
+    homepage: https://github.com/aerth/orchard-tui
+    license: MIT
+    formats:
+      - deb
+      - archlinux
+      - rpm
+      - apk
+      - termux.deb
+    recommends:
+      - jq
+      - sqlite
+      - sqlitebrowser
+      - batcat
+      - bat
+      - html2text
+      - curl
+    contents:
+      - src: ./README.md
+        dst: /usr/share/doc/orchard/orchard-tui.README.md
+      - src: ./LICENSE
+        dst: /usr/share/doc/orchard/orchrd-tui.LICENSE
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^testdata:"
+
+signs:
+  - #
+    #
+    id: signed
+    signature: '${artifact}.sig'
+    args: ["--batch", "-u", "{{ .Env.GPG_FINGERPRINT }}", "--output", "${signature}", "--detach-sign", "${artifact}"]
+    artifacts: all
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev"
+
+release:
+  github:
+    owner: aerth
+    name: orchard-tui
+  prerelease: auto
+  draft: true
+  extra_files:
+    - glob: ./contrib/signing-pubkey.asc
+      name_template: pubkey.asc
+  footer: |
+    ### Arch Linux
+    #### Once: import the signing key (`CC0ADC38A3978D21684DC9292BD0C76B6FE61C85`) for installing the package:
+    ```bash
+    curl -fsSL https://github.com/aerth/orchard-tui/releases/download/{{.Tag}}/pubkey.asc | sudo pacman-key --add /dev/stdin && sudo pacman-key --lsign-key 2BD0C76B6FE61C85
+    ```
+    #### Install/Upgrade
+    ```bash
+    sudo pacman -U https://github.com/aerth/orchard-tui/releases/download/{{ .Tag }}/orchard-tui_{{ .Version }}_linux_amd64.pkg.tar.zst
+    ```
+
+    ### Other OS
+    Download the package (deb,rpm) and install it with your package manager (`apt install ./path/to/file.deb`). Check hashes (checksums.txt) and signature (checksums.txt.sig)
