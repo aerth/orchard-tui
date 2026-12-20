@@ -12,3 +12,5 @@ NOTES.md
 foo.go
 TODO.md
 *.tmp
+*.sqlite
+*.sqlite3
