@@ -38,4 +38,6 @@ lintfix:
 	@! golangci-lint run --fix | grep -v '^0 issues.$$'
 
 dev:
-	GOWORK=$${PWD}/go.dev.work ${MAKE} build install
+	@test ! -e go.dev.work || GOWORK=$${PWD}/go.dev.work ${MAKE} build install
+	@test -e go.dev.work || go ${MAKE} build install
+
