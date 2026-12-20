@@ -3,7 +3,7 @@
 # must remain lightweight
 echo "Current Project Info"
 foo() (
-	date
+#	date
 	for infofile in "ORCHARD.md" "AGENTS.md" "README.md"; do
 		[[ -e $infofile ]] && head --verbose --lines 121 "$infofile" && break
 	done
