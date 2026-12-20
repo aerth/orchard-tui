@@ -319,11 +319,10 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		if len(args) == 1 {
 			return m.WithTextMessage("Current role: " + m.ocfg.Role), nil
 		}
-		name, err := roles.ReadRole(args[1])
-		if err != nil {
+		if _, err := roles.ReadRole(args[1]); err != nil {
 			return m.WithError(err), nil
 		}
-		m.ocfg.Role = name
+		m.ocfg.Role = args[1]
 		return m.WithTextMessage("Current role: " + m.ocfg.Role), nil
 	case "clear":
 		m.convo = make(mllm.ChatMessages, 0, 10000)
