@@ -364,7 +364,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 }
 
 func wrapjson(j any) string {
-	js := ncode.JSONString(j)
+	js := string(ncode.JSONIndent(j)) // 2-space indent for readability in the TUI
 	return "```\n" + js + "\n```\n"
 }
 
