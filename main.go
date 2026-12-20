@@ -677,10 +677,13 @@ func startupcheck(client orchard.Config, w io.Writer) error {
 }
 
 func isCommandWord(val string) bool {
+	if len(val) == 0 {
+		return false
+	}
 	// check first char
 	if val[0] == '@' || //
 		val[0] == '!' || val[0] == ':' || //
-		(val[0] == '/' && val[1] != '/') || // allow for pasting code with '//' prefix
+		(val[0] == '/' && len(val) > 1 && val[1] != '/') || // allow for pasting code with '//' prefix
 		val == "help" {
 		return true
 	}
