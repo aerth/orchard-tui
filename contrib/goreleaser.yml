@@ -62,14 +62,10 @@ signs:
     args: ["--batch", "-u", "{{ .Env.GPG_FINGERPRINT }}", "--output", "${signature}", "--detach-sign", "${artifact}"]
     artifacts: all
 
-snapshot:
-  version_template: "{{ incpatch .Version }}-dev"
-
 release:
   github:
     owner: aerth
     name: orchard-tui
-  prerelease: auto
   draft: false
   extra_files:
     - glob: ./contrib/signing-pubkey.asc
