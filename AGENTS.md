@@ -32,6 +32,9 @@ The Agentic Loop, Tool Runner implementation, and other orchestration-related co
 
 leverage go 1.23+ features by utilizing the iter package for standard iterators and the enhanced slices and maps packages for optimized, high-performance collection manipulations. prioritize idiomatic, modern go practices that replace manual loops with these built-in utilities to ensure clean and efficient code.
 
+never run `go build` directly; always build with `make build` (the Makefile also builds test binaries).
+use `make dev` instead when GOWORK is in play (e.g. when modifying ../orchard-ai or ../mostly locally).
+
 in documentation, types can be referenced by placing in brackets such as `[Foo.Bar]` `[foo.Foo.Bar]` so the user can easily jump around with `gd` in vim.
 
 Use go doc to read documentation for the packages we use, for example:
