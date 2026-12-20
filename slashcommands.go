@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"uuid"
@@ -18,6 +19,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/mostly/ncode"
+	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
@@ -273,7 +275,25 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		}
 		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
 		// TODO
-	case "compact", "compression", "compress", "shrink":
+	case "truncate":
+		n := 10
+		if len(args) != 2 {
+			var err error
+			n, err = strconv.Atoi(args[1])
+			if err != nil {
+				return m.printf("invalid number: %v", args[1]), nil
+			}
+		}
+		global.cancelGen(stackerr.Errorf("truncate slash command was called"))
+		m.convo = m.convo.WithoutAux()
+		if len(m.convo) <= n {
+			return m.WithTextMessage("not enough messages to truncate"), nil
+		}
+		l := len(m.convo)
+		m.convo = m.convo[l-n:]
+		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
+
+	case "compact", "compression":
 		global.cancelGen(fmt.Errorf("started compression"))
 		a := slices.Clone(m.convo) // m.startAt
 		if len(a) == 0 {
