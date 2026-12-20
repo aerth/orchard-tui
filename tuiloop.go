@@ -222,7 +222,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		m.WithTextMessage("The conversation has been compressed.")
 		m.startAt = 0
 		m.convo = newconvo
-		m.messages = make([]string, len(newconvo))
+		m.messages = make([]string, len(newconvo), 10000)
 		m.latestRenderedIndex = 0
 		m.WithTextMessage("Compressed.")
 		m.renderConvo(true)
