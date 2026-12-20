@@ -204,7 +204,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			return m.WithTextMessage("response /v1/models:\n" + wrapjson(j.IDS())), nil
 		case "roles":
 			j := roles.List()
-			return m.WithTextMessage("Current Jobs:\n" + wrapjson(j)), nil
+			return m.WithTextMessage("Current Roles:\n" + wrapjson(j)), nil
 		case "jobs":
 			j := bgjobs.ListJobs()
 			return m.WithTextMessage("Current Jobs:\n" + wrapjson(j)), nil
