@@ -81,7 +81,9 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 
 	// for page4 to show the most recent system prompt
 	e.PreTextHookEditP2 = func(ctx context.Context, convo mllm.ChatMessages) (mllm.ChatMessages, error) {
-		go global.SendFunc(SystemMessageUpdate(convo[0].Content))
+		if len(convo) > 0 {
+			go global.SendFunc(SystemMessageUpdate(convo[0].Content))
+		}
 		return convo, nil
 	}
 	// compressor ui stream
