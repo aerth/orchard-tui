@@ -681,10 +681,22 @@ func isCommandWord(val string) bool {
 		return false
 	}
 	// check first char
-	if val[0] == '@' || //
-		val[0] == '!' || val[0] == ':' || //
-		(val[0] == '/' && len(val) > 1 && val[1] != '/') || // allow for pasting code with '//' prefix
-		val == "help" {
+	if val[0] == '@' || val[0] == '!' || val[0] == ':' {
+		return true
+	}
+	if val[0] == '/' {
+		// "/foo" is a slash command, but a "/foo/bar" or "/foo/bar.txt" is
+		// almost always a pasted file path (e.g. /home/user/file.txt).
+		// Only treat the first word as a command if it contains no path
+		// separator. Multi-line input (pasted blocks) is never a command.
+		if strings.Contains(val, "\n") {
+			return false
+		}
+		if len(val) > 1 && val[1] != '/' && !strings.ContainsRune(val[1:], '/') {
+			return true
+		}
+	}
+	if val == "help" {
 		return true
 	}
 	// check first word

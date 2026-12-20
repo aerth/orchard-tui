@@ -439,13 +439,19 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				m.textarea.Reset()
 				return m.SlashCommandHandler(val)
 			}
+			// Not a command: send it as a normal message. Keep the draft in
+			// the textarea in case something goes wrong below, so the
+			// user's message is not lost.
+			draft := val
 			usermsg := mllm.Message{Role: "user", Content: val}.
 				ToThreadMessage(m.userName, m.threadID)
 			if err := visions.AttachImages(&usermsg.Message); err != nil {
+				m.textarea.SetValue(draft) // restore so the message is not lost
 				return m.WithError(err), nil
 			}
 			if len(m.pendingAttachImages) != 0 {
 				if err := visions.AttachImagesPaths(m.pendingAttachImages, &usermsg.Message); err != nil {
+					m.textarea.SetValue(draft) // restore so the message is not lost
 					return m.WithError(err), nil
 				}
 				m.pendingAttachImages = nil
@@ -457,7 +463,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.appendConvoMessage(*usermsg, "")
 			m.renderConvo(false)
 			m.textarea.Placeholder = pl2
-			m.textarea.Reset() // TODO: reset after confirmed to have started
+			m.textarea.Reset() // only reached if the message was accepted
 			// m.textarea.Blur()
 			go startGen(context.TODO(), *m.ocfg,
 				slices.DeleteFunc(
