@@ -277,7 +277,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		// TODO
 	case "truncate":
 		n := 10
-		if len(args) != 2 {
+		if len(args) == 2 {
 			var err error
 			n, err = strconv.Atoi(args[1])
 			if err != nil {
@@ -286,11 +286,16 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		}
 		global.cancelGen(stackerr.Errorf("truncate slash command was called"))
 		m.convo = m.convo.WithoutAux()
-		if len(m.convo) <= n {
-			return m.WithTextMessage("not enough messages to truncate"), nil
-		}
+		m.messages = make([]string, len(m.convo), 10000) // realign messages after WithoutAux
+		m.latestRenderedIndex = 0
 		l := len(m.convo)
+		if l <= n {
+			m.renderConvo(true)
+			return m.WithTextMessage(fmt.Sprintf("not enough messages to truncate (%d > %d)", n, l)), nil
+		}
 		m.convo = m.convo[l-n:]
+		m.messages = m.messages[l-n:]
+		m.renderConvo(true)
 		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
 
 	case "compact", "compression":
