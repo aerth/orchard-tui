@@ -217,6 +217,9 @@ func isLocal(s string) bool {
 var projectget string
 
 func runBashInfo() (string, error) {
+	if os.Getenv("ORCHARD_USE_INFO") != "1" {
+		return "", nil
+	}
 	if _, err := os.Stat(".git"); err != nil {
 		return "", nil
 	}
@@ -432,6 +435,7 @@ func main2() error {
 		if _, err = os.Stat(".git"); err != nil {
 			return s, nil
 		}
+
 		s2, err := runBashInfo()
 		if err != nil {
 			slog.Error("runBashInfo for system prompt", "err", err)
@@ -439,7 +443,7 @@ func main2() error {
 		}
 		wd, _ := os.Getwd()
 		if wd == "$HOME" {
-			s2 += "\nWe are currently in the user's homedir, be extra careful. Do not modify files without explicit permission from the user."
+			s2 += "\nWe are currently in the user's homedir, be extra careful. Do not list/modify files without explicit permission from the user."
 		}
 
 		return s + "\n" + s2, nil
