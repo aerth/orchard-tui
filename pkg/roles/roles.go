@@ -2,7 +2,6 @@ package roles
 
 import (
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,9 +12,20 @@ func List() []string {
 	var matches []string
 	oroles := filepath.Join(getOrchardDir(), "roles")
 	for _, dir := range []string{"roles", ".roles", oroles} {
-		matches = append(matches, globs(dir)...)
+		m, _ := filepath.Glob(filepath.Join(dir, "*"))
+		matches = append(matches, m...)
 	}
-	return slices.Compact(matches)
+	// filter out directories, keep only files
+	var files []string
+	for _, m := range matches {
+		if !strings.HasSuffix(m, string(filepath.Separator)) {
+			info, err := os.Stat(m)
+			if err == nil && info.Mode().IsRegular() {
+				files = append(files, m)
+			}
+		}
+	}
+	return slices.Compact(files)
 }
 
 func getOrchardDir() string {
@@ -32,20 +42,19 @@ func getOrchardDir() string {
 	return filepath.Join(x, "orchard")
 }
 
-func globs(path string) []string {
-	matches, err := filepath.Glob("roles/" + path + "*")
-	if err != nil {
-		slog.Error("path glob", "err", err)
-	}
-	return matches
-}
-
 func ReadRole(s string) (string, error) {
-	if !strings.Contains(s, "/") {
-		s = filepath.Join("roles", s)
-	}
 	if s == "" {
 		return "", nil
+	}
+	if !strings.Contains(s, "/") {
+		// bare role name: try local roles/ dir, then the orchard config dir
+		for _, dir := range []string{filepath.Join("roles", s), filepath.Join(getOrchardDir(), "roles", s)} {
+			matches, err := filepath.Glob(dir + "*")
+			if err == nil && len(matches) == 1 {
+				s = matches[0]
+				break
+			}
+		}
 	}
 	if !strings.HasSuffix(s, "*") && !strings.HasSuffix(s, ".md") {
 		s += "*"
