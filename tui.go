@@ -121,12 +121,11 @@ func getRR(convo mllm.ChatMessages, width int, isEmoji bool, isblink bool, rever
 		return ""
 	}
 	totaltokens := 0
-	var topusage mllm.Usage
 	convosize := len(convo)
-	if x := convo.TopRole("assistant").Usage; x != nil {
-		topusage = *x
-		if topusage.TotalTokens != nil {
-			totaltokens = *topusage.TotalTokens
+	if i := convo.RIndexFunc(func(cm mllm.ChatMessage) bool { return cm.Usage != nil }); i > 0 {
+		x := convo[i].Usage
+		if x.TotalTokens != nil {
+			totaltokens = *x.TotalTokens
 		}
 	}
 	suf := fmt.Sprintf("[%d][%d tokens]", convosize, totaltokens)
@@ -253,9 +252,8 @@ func (m *model) initialize() {
 		m.renderConvo(false)
 	}
 	if len(m.convo) != 0 {
-		if top := m.convo.TopRole("assistant"); top.Usage != nil && top.Usage.TotalTokens != nil {
-			m.mostRecentResponse = &mllm.ChatResponse{}
-			m.mostRecentResponse.Usage = top.Usage
+		if top := m.convo.TopRole("assistant"); top.Usage != nil {
+			m.mostRecentUsage = top.Stats
 		}
 	}
 	m.viewport.GotoBottom()
@@ -470,6 +468,7 @@ type model struct {
 	mostRecentRequest       *mllm.ChatRequest
 	mostRecentResponse      *mllm.ChatResponse
 	mostRecentSystemPrompt  string
+	mostRecentUsage         mllm.Stats // has Usage and Timings pointers
 	hasDarkBG               bool
 	recentroles             []string
 	isblinking              bool
@@ -650,8 +649,8 @@ func (m *model) gotoPage2() {
 	}
 
 	// grab tokens from resp
-	if m.mostRecentResponse != nil && m.mostRecentResponse.Usage != nil {
-		mostRecentRequestJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentResponse.Usage.TotalTokens)
+	if m.mostRecentUsage.Usage != nil {
+		mostRecentRequestJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentUsage.Usage.TotalTokens)
 	}
 	r, err := rendering.Render(mostRecentRequestJS, tuilite.StyleB)
 	if err != nil {

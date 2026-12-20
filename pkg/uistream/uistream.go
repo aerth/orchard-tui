@@ -115,7 +115,7 @@ func (p *PendingStreamTUI) StreamHandler(cr mllm.ChatResponse) error {
 	if cr.Timings != nil {
 		p.cur.Timings = cr.Timings
 	}
-	go znotify(p.cr, *p.cur)
+	go znotify(p.cr, *p.cur) // send latest fragment to tui thread
 	return nil
 }
 
@@ -129,7 +129,7 @@ func znotify(cr mllm.ChatResponse, cur mllm.ChatMessage) {
 		if cr.Usage != nil {
 			x.Usage = cr.Usage
 		}
-		go SendFunc(Frag{M: x, Done: cr.Done, ID: cur.MessageID})
+		go SendFunc(Frag{M: x, Done: cr.Done, ID: cur.MessageID}) // send this fragment to tui thread, handled in model.Update
 	} else if debugging {
 		slog.Debug("dropped znotify", "cur", cur)
 	}
