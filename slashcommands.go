@@ -63,6 +63,37 @@ func (m *model) addPendingImage(name string) {
 	m.WithTextMessage("Attached image for next messagea")
 }
 
+func isCommandWord(val string) bool {
+	if len(val) < 2 { // '/'
+		return false
+	}
+	// check first char
+	if val[0] == '@' || val[0] == '!' || val[0] == ':' {
+		return true
+	}
+	if val[0] == '/' {
+		// Multi-line input (pasted blocks) is never a command.
+		if strings.Contains(val, "\n") {
+			return false
+		}
+	}
+	if val == "help" {
+		return true
+	}
+	// check first word (no prefix)
+	c := strings.Count(strings.TrimSpace(val), " ")
+	for arg := range strings.FieldsSeq(val) {
+		switch arg {
+		case "cd":
+			return c == 1
+		case "help", "exit", "quit", "stop":
+			return true
+		}
+		break // first word only
+	}
+	return false
+}
+
 func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	cmd, isCmd := strings.CutPrefix(s, "/")
 	var isShell, isVcmd bool
