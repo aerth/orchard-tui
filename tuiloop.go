@@ -219,7 +219,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	case CompressedConvo:
 		newconvo := msg.M.WithoutAux() // remove aux too
 		slog.Warn("received a compressed convo", "current_size", len(m.convo), "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
-		m.WithTextMessage("The conversation has been compressed.")
+		
 		m.startAt = 0
 		m.convo = newconvo
 		m.messages = make([]string, len(newconvo), 10000)
