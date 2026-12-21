@@ -12,8 +12,8 @@ github.com/MakeNowJust/heredoc v1.0.0 h1:cXCdzVdstXyiTqTvfqk9SDHpKNjxuom+DOlyEeQ
 github.com/MakeNowJust/heredoc v1.0.0/go.mod h1:mG5amYoWBHf8vpLOuehzbGGw0EHxpZZ6lCpQ4fNJ8LE=
 github.com/aerth/mostly v0.5.12 h1:UVLU5Hvosiaa6QDQCBLztYcj4bGklw1cBY6N744zLUw=
 github.com/aerth/mostly v0.5.12/go.mod h1:F/ReOCMJ6HqxQ+Yx1GRGMHYBw3PshSSDr+CP4Yb5kns=
-github.com/aerth/orchard v0.0.39 h1:PcnPlDNX37iujaSOc1hcEiSas8aj4qh9jxschqnOsh4=
-github.com/aerth/orchard v0.0.39/go.mod h1:tEifbmH7IG7iQpGdfFTaIkGGS/UcpQALM7x4KPAnmE0=
+github.com/aerth/orchard v0.0.40 h1:9XccI6RVPIX/Nl1NEE7aYKy3oMJwtyinnRams2waagM=
+github.com/aerth/orchard v0.0.40/go.mod h1:tEifbmH7IG7iQpGdfFTaIkGGS/UcpQALM7x4KPAnmE0=
 github.com/alecthomas/assert/v2 v2.11.0 h1:2Q9r3ki8+JYXvGsDyBXwH3LcJ+WK5D0gc5E8vS6K3D0=
 github.com/alecthomas/assert/v2 v2.11.0/go.mod h1:Bze95FyfUr7x34QZrjL+XP+0qgp/zg8yS+TtBj1WA3k=
 github.com/alecthomas/chroma/v2 v2.27.0 h1:FodwmyOBgJULFYmDqibcp9pvfDLWdtPRh9v/r5BXYZs=
