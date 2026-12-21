@@ -7,6 +7,8 @@ You are working in the Orchard TUI repository. This repository is dedicated spec
 
 ## Development Guidelines
 
+Building: use `make` only, for example `make build` or `make dev`, never `go build`.
+
 If adding features, think first: is this the right repo?
 This repo is *only* TUI-related and minimal hooks to glue it together.
 
