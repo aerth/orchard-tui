@@ -76,6 +76,11 @@ func isCommandWord(val string) bool {
 		if strings.Contains(val, "\n") {
 			return false
 		}
+		// "/foo" is a slash command, but "/foo/bar" or "/foo/bar.txt" is
+		// almost always a pasted file path (e.g. /home/user/file.txt).
+		if val[1] != '/' && !strings.ContainsRune(val[1:], '/') {
+			return true
+		}
 	}
 	if val == "help" {
 		return true
@@ -109,10 +114,9 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	if !isShell && !isCmd && !isVcmd && !isCommandWord(cmd) {
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
 	}
-	if !isCmd && args[0] == "cd" { // prevent misleading successful "!cd" exit code
-		isShell = false
+	if !isCmd && args[0] == "cd" { // if user sends '!cd [path]' it will succeed but the directory will not be changed!
+		isShell = false // as if /cd [path] was typed
 		isVcmd = false
-		isCmd = true
 	}
 	if isShell {
 		ctx, cancel := signal.NotifyContext(mainctx, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
@@ -144,12 +148,14 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			return m.WithError(fmt.Errorf("command %q not found", args[0])), nil
 		}
 	}
-	if !isCmd {
-		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
-	}
 	switch args[0] {
 	default:
 		return m.WithError(fmt.Errorf("slash-command %q not found", args[0])), nil
+	case "exit", "quit":
+		return *m, tea.Quit
+	case "stop": // same as ctrl+c
+		global.cancelGen(fmt.Errorf("stop command"))
+		return *m, nil
 	case "help":
 		arg1 := ""
 		if argc > 1 {
@@ -202,7 +208,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			if !doApproval("approve slash command", id, args[0] == "approve") {
 				return fmt.Errorf("was not a known pending request")
 			}
-			return Approval{UUID: id, Approved: args[0] == "args", From: "slash"}
+			return Approval{UUID: id, Approved: args[0] == "approve", From: "slash"}
 		}
 	case "think":
 		if len(args) != 2 {
@@ -320,7 +326,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.messages = make([]string, len(m.convo), 10000) // realign messages after WithoutAux
 		m.latestRenderedIndex = 0
 		l := len(m.convo)
-		if l <= n {
+		if l < n {
 			m.renderConvo(true)
 			return m.WithTextMessage(fmt.Sprintf("not enough messages to truncate (%d > %d)", n, l)), nil
 		}
@@ -330,6 +336,21 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
 
 	case "compact", "compression":
+		// /compression [N] compresses the current conversation now.
+		// N >= 1000 → token threshold (atTok); N < 1000 → message count (atLen).
+		// No argument uses sensible defaults.
+		atLen, atTok := compression.CompactConvoAtLength, compression.CompactConvoAtTokens
+		if len(args) >= 2 {
+			n, err := strconv.Atoi(args[1])
+			if err != nil {
+				return m.printf("invalid number: %v", args[1]), nil
+			}
+			if n >= 1000 {
+				atTok = n
+			} else {
+				atLen = n
+			}
+		}
 		global.cancelGen(fmt.Errorf("started compression"))
 		a := slices.Clone(m.convo) // m.startAt
 		if len(a) == 0 {
@@ -345,7 +366,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		cctx = orchard.WithConfig(cctx, ccfg)
 		m.WithTextMessage("started compression.. please wait before sending a new message")
 		return *m, func() tea.Msg {
-			convo, err := compression.V1(cctx, a)
+			convo, err := compression.V2(cctx, a, atLen, atTok)
 			if err != nil {
 				return err
 			}
