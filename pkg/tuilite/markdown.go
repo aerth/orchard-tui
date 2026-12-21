@@ -2,7 +2,6 @@
 package tuilite
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -14,8 +13,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/stackerr"
 )
-
-var ErrUserCtrlC = errors.New("ctrl+c pressed")
 
 type MarkdownRenderer struct {
 	TermRenderer *glamour.TermRenderer
