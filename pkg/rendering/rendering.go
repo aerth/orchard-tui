@@ -122,15 +122,27 @@ func firstLineOnly(s string) string {
 	return s
 }
 
+// SetMdRend updates hasDarkBg and width.
+//
+// width may be 0 to use the current width of the renderer.
 func SetMdRend(hasDarkBG bool, width int) *tuilite.MarkdownRenderer {
-	if width == 0 && mdrend != nil {
-		width = mdrend.Width
+	// get width
+	curwidth := 0
+	if mdrend != nil {
+		curwidth = mdrend.Width
 	}
-	if width != 0 {
-		mdrend = nil
-		return nil
+	if oldrend != nil {
+		curwidth = oldrend.Width
 	}
-	mdrend = tuilite.NewRenderer(hasDarkBG, width)
+	if width == 0 {
+		width = curwidth
+	}
+	if curwidth != width && oldrend == nil {
+		mdrend = tuilite.NewRenderer(hasDarkBG, width)
+	} else if curwidth != width && mdrend == nil {
+		oldrend = tuilite.NewRenderer(hasDarkBG, width)
+	}
+	mdrend, oldrend = oldrend, mdrend // swap (toggle markdown rendering)
 	return mdrend
 }
 
