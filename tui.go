@@ -547,7 +547,7 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 
 func (m *model) renderConvo(full bool) {
 	full = full || m.latestRenderedIndex < 1
-	slog.Info("rendering")
+	slog.Info("rendering", "full", full)
 	defer m.mkview()
 	t1 := time.Now()
 
