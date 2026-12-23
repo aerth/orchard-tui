@@ -351,8 +351,7 @@ func (m *model) UpdateTextarea(msg any) (model, tea.Cmd) {
 	var cmd tea.Cmd
 	h1 := m.textarea.Height()
 	m.textarea, cmd = m.textarea.Update(msg)
-	_, isrefresh := msg.(struct{})
-	if m.textarea.Height() != h1 || isrefresh {
+	if m.textarea.Height() != h1 {
 		m.Size.Dirty = true // faster than resizing in this frame
 	}
 	return *m, tea.Batch(cmd)
