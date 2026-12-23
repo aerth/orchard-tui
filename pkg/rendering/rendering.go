@@ -276,6 +276,7 @@ func toolCallString(rawMessage []json.RawMessage) string {
 		switch call.Function.Name {
 		case "run_bash":
 			sb.WriteString("bash: ")
+			json.Unmarshal(call.Function.Arguments, &bashargs)
 			sb.WriteString(string(call.Function.Arguments))
 		default:
 			sb.WriteString(string(call.Function.Name))
