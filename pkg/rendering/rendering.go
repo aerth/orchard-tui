@@ -273,7 +273,7 @@ func toolCallString(rawMessage []json.RawMessage) string {
 		}
 		var call mllm.Call[json.RawMessage]
 		_ = json.Unmarshal(raw, &call)
-		sb.WriteString(string(raw))
+		sb.WriteString(string(call.Function.Name))
 	}
 	return sb.String()
 }
