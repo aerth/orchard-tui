@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -548,6 +549,9 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 func (m *model) renderConvo(full bool) {
 	full = full || m.latestRenderedIndex < 1
 	slog.Info("rendering", "full", full)
+	if full {
+		slog.Info(string(debug.Stack()))
+	}
 	defer m.mkview()
 	t1 := time.Now()
 
