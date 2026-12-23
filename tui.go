@@ -439,14 +439,14 @@ func NewTextarea() textarea.Model {
 }
 
 type model struct {
-	viewportView        string
-	viewport            viewport.Model    // customize in [NewViewport]()
-	textarea            textarea.Model    // customized in [NewTextarea]()
-	messages            []string          // TODO: rename to rendered
-	convo               mllm.ChatMessages // convo is list of chat-or-ui messages
+	viewportView string
+	viewport     viewport.Model    // customize in [NewViewport]()
+	textarea     textarea.Model    // customized in [NewTextarea]()
+	messages     []string          // TODO: rename to rendered
+	convo        mllm.ChatMessages // convo is list of chat-or-ui messages
 	// lineMap maps viewport line index to convo index, for mouse-click folding.
 	// Populated in renderConvo; nil when fold is unavailable.
-	lineMap []int
+	lineMap             []int
 	latestRenderedIndex int
 
 	startAt int // for keeping old messages visible in ui but not using in requests
@@ -546,6 +546,7 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 //}
 
 func (m *model) renderConvo(full bool) {
+	full = full || m.latestRenderedIndex < 1
 	defer m.mkview()
 	t1 := time.Now()
 
