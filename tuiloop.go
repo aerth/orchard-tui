@@ -149,7 +149,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		return m.toggleFoldAt(msg.X, msg.Y)
 	case struct{}: // re-render full
 		slog.Warn("rerender request from elsewhere")
-		m.renderConvo(true)
+		m.renderConvo(true, "rerender full request")
 		return m.UpdateBoth()
 	}
 	t2 = time.Now()
@@ -221,13 +221,13 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	case CompressedConvo:
 		newconvo := msg.M.WithoutAux() // remove aux too
 		slog.Warn("received a compressed convo", "current_size", len(m.convo), "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
-		
+
 		m.startAt = 0
 		m.convo = newconvo
 		m.messages = make([]string, len(newconvo), 10000)
 		m.latestRenderedIndex = 0
 		m.WithTextMessage("Compressed.")
-		m.renderConvo(true)
+		m.renderConvo(true, "update compressed convo")
 		wd, err := os.Getwd()
 		if err != nil {
 			wd = "???"
@@ -271,7 +271,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	case uistream.NewAppendMessage: // toolouts, or blank assistant
 		slog.Info("got append message", "role", msg.Role, "aux", msg.Aux != nil)
 		m.appendConvoMessage(mllm.ChatMessage(msg), "")
-		m.renderConvo(false)
+		m.renderConvo(false, "append msg")
 		return m.UpdateBoth()
 	case uistream.Frag: // incoming assistant stream, fast
 		//l := len(m.convo)
@@ -463,7 +463,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				m.pendingAttachImageBytes = nil
 			}
 			m.appendConvoMessage(*usermsg, "")
-			m.renderConvo(false)
+			m.renderConvo(false, "start gen")
 			m.textarea.Placeholder = pl2
 			m.textarea.Reset() // only reached if the message was accepted
 			// m.textarea.Blur()
