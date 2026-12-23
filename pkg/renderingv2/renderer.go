@@ -1,0 +1,266 @@
+package renderingv2
+
+import (
+	"strings"
+	"sync"
+
+	"charm.land/lipgloss/v2"
+	"github.com/aerth/orchard-tui/pkg/tuilite"
+)
+
+// Renderer turns RenderedMessage into terminal-styled strings.
+//
+// It owns config, fold state, and lipgloss renderers. Methods are safe
+// for concurrent use.
+type Renderer struct {
+	mu   sync.Mutex
+	cfg  Config
+	dark bool
+
+	// mdrend is the active markdown renderer; oldrend holds the previous
+	// one during width/dark-bg transitions.
+	mdrender  *tuilite.MarkdownRenderer
+	oldrender *tuilite.MarkdownRenderer
+
+	// styles are prebuilt lipgloss styles.
+	styles styles
+	fold   FoldState // TODO: use
+}
+
+type styles struct {
+	sender, thinking, toolcall, usage, errorStyle, warning lipgloss.Style
+}
+
+// NewRenderer returns a Renderer with DefaultConfig, dark background
+// off, and an 80-column markdown renderer.
+func NewRenderer(hasDarkBG bool, width int) *Renderer {
+	r := &Renderer{
+		cfg:  DefaultConfig(),
+		dark: hasDarkBG,
+	}
+	if width <= 0 {
+		width = 80
+	}
+	r.mdrender = tuilite.NewRenderer(hasDarkBG, width)
+	r.styles = newStyles()
+	return r
+}
+
+// Config returns the current config (copy).
+func (r *Renderer) Config() Config {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.cfg
+}
+
+// SetConfig replaces the rendering config.
+func (r *Renderer) SetConfig(cfg Config) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cfg = cfg
+}
+
+// SetDarkBG toggles dark-background styling.
+func (r *Renderer) SetDarkBG(dark bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.dark = dark
+}
+
+// FoldState exposes fold get/set for the TUI layer to drive toggling.
+type FoldState interface {
+	IsFolded(id string) bool
+	SetFold(id string, folded bool)
+}
+
+// SimpleFold is a mutex-protected map[string]bool implementation of
+// FoldState. The TUI may use this or supply its own.
+type SimpleFold struct {
+	mu sync.Mutex
+	m  map[string]bool
+}
+
+// NewSimpleFold returns an empty SimpleFold.
+func NewSimpleFold() *SimpleFold {
+	return &SimpleFold{m: map[string]bool{}}
+}
+
+func (f *SimpleFold) IsFolded(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.m[id]
+}
+
+func (f *SimpleFold) SetFold(id string, folded bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.m[id] = folded
+}
+
+// fold holds an optional external fold state. When nil, Renderer uses
+// an internal SimpleFold.
+type foldHolder struct {
+	fold FoldState
+	mu   sync.Mutex
+}
+
+var globalFold = foldHolder{fold: NewSimpleFold()}
+
+// SetFoldProvider replaces the fold-state provider used by all renderers
+// created before the call. Renderers capture their own fold at construction
+// time unless OverrideFold is set on the Renderer directly.
+func SetFoldProvider(fs FoldState) {
+	globalFold.mu.Lock()
+	defer globalFold.mu.Unlock()
+	globalFold.fold = fs
+}
+
+// Render renders rm into a single styled string.
+//
+// If rm.Folded is true, only FoldedSummary is shown. Otherwise the full
+// message (thinking, content, tool calls, usage) is rendered per config.
+func (r *Renderer) Render(rm RenderedMessage) string {
+	r.mu.Lock()
+	cfg := r.cfg
+	dark := r.dark
+	mdrend := r.mdrender
+	//oldrend := r.oldrender
+	fold := r.fold
+	r.mu.Unlock()
+
+	if fold == nil {
+		globalFold.mu.Lock()
+		fold = globalFold.fold // TODO: this is unsed wtf
+		globalFold.mu.Unlock()
+	}
+
+	if rm.Folded {
+		s := rm.FoldedSummary()
+		return r.renderSender(dark, rm.Role, rm.From, s)
+	}
+
+	var buf strings.Builder
+
+	// Sender / role header
+	buf.WriteString(r.renderSender(dark, rm.Role, rm.From, ""))
+
+	// Pending tool calls (empty-message placeholder)
+	if rm.Pending != "" {
+		buf.WriteString("\n")
+		buf.WriteString(r.styles.warning.Render(rm.Pending))
+		buf.WriteString("\n")
+	}
+
+	// Aux / error
+	if rm.Aux != "" {
+		buf.WriteString("\n")
+		buf.WriteString(r.styles.errorStyle.Render("Error:") + " " + rm.Aux)
+		buf.WriteString("\n")
+	}
+
+	// Thinking block
+	if !cfg.HideThink && rm.Thinking != "" {
+		buf.WriteString("\n")
+		buf.WriteString(r.styles.thinking.Render(rm.Thinking))
+		buf.WriteString("\n")
+	}
+
+	// Content
+	if rm.Content != "" {
+		buf.WriteString(rm.Content)
+		buf.WriteString("\n")
+	}
+
+	// Tool calls
+	if !cfg.HideToolCalls {
+		for _, tc := range rm.ToolCalls {
+			buf.WriteString("\n")
+			buf.WriteString(r.styles.toolcall.Render("tool call:"))
+			buf.WriteString(" ")
+			buf.WriteString(tc.Name)
+			buf.WriteString("\n```json\n")
+			buf.WriteString(tc.Arguments)
+			buf.WriteString("\n```\n")
+		}
+	}
+
+	// Tool output (tool role)
+	if rm.Role == "tool" && rm.ToolOut != "" {
+		if cfg.HideToolOut && rm.From != "edit_replace" {
+			// hidden entirely
+		} else if cfg.TruncateLogToolOutChars > 0 && len(rm.ToolOut) > cfg.TruncateLogToolOutChars {
+			buf.WriteString("\n")
+			buf.WriteString(rm.ToolOut[:cfg.TruncateLogToolOutChars])
+			buf.WriteString("\n")
+		} else {
+			buf.WriteString("\n")
+			buf.WriteString(rm.ToolOut)
+			buf.WriteString("\n")
+		}
+	}
+
+	// Usage stats
+	if !cfg.HideUsageStats && rm.Usage != "" {
+		buf.WriteString("\n")
+		buf.WriteString(r.styles.usage.Render(rm.Usage))
+		buf.WriteString("\n")
+	}
+
+	s := strings.TrimSpace(buf.String())
+	if mdrend == nil {
+		return s
+	}
+	y, err := mdrend.Render(s, tuilite.StyleA)
+	if err != nil {
+		return s
+	}
+	if y == "" {
+		return "(became empty)"
+	}
+	return y
+}
+
+// renderSender builds the role/name header line.
+func (r *Renderer) renderSender(dark bool, role, from, text string) string {
+	st := r.styles.sender
+	if dark {
+		st = st.Foreground(lipgloss.Color("5"))
+	} else {
+		st = st.Foreground(lipgloss.Color("4"))
+	}
+	label := role
+	if from != "" {
+		label = from
+	}
+	if text == "" {
+		return st.Render(label + ":")
+	}
+	return st.Render(label + ": " + text)
+}
+
+func newStyles() styles {
+	return styles{
+		sender:     lipgloss.NewStyle().Bold(true),
+		thinking:   lipgloss.NewStyle().Italic(true).Foreground(lipgloss.Color("8")),
+		toolcall:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6")),
+		usage:      lipgloss.NewStyle().Italic(true).Foreground(lipgloss.Color("7")),
+		errorStyle: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("1")),
+		warning:    lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("3")),
+	}
+}
+
+// RenderString applies markdown styling to a raw string (e.g. JSON blocks
+// for page 2/3), returning the styled string.
+func (r Renderer) RenderString(s string) string {
+	if r.mdrender == nil {
+		return s
+	}
+	y, err := r.mdrender.Render(s, tuilite.StyleB)
+	if err != nil {
+		return s
+	}
+	if y == "" {
+		return "(became empty)"
+	}
+	return y
+}

@@ -21,7 +21,7 @@ import (
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/chatmodel"
-	"github.com/aerth/orchard-tui/pkg/rendering"
+	"github.com/aerth/orchard-tui/pkg/renderingv2"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 )
 
@@ -48,6 +48,8 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		messages:     messages,
 		Stickybottom: true,
 		hasDarkBG:    true,
+		renderer:     renderingv2.NewRenderer(true, 80),
+		fold:         map[string]bool{},
 		//	Size:         Size{Width: 80, Height: 25},
 	}
 	x.initialize()
@@ -370,7 +372,7 @@ func (m *model) resizer(full bool) {
 	}
 	t2 := time.Now()
 	//rendering.UpdateWidth(m.hasDarkBG, msg.Width-10)
-	rendering.UpdateWidth(m.hasDarkBG, m.Size.Width-RightPad)
+	m.renderer.SetDarkBG(m.hasDarkBG)
 	if d := time.Since(t1); d > time.Millisecond*600 {
 		slog.Warn("slow resize before render", "d", d.String(), "d2", time.Since(t2).String()) // this one
 	}
@@ -473,6 +475,8 @@ type model struct {
 	mostRecentSystemPrompt  string
 	mostRecentUsage         mllm.Stats // has Usage and Timings pointers
 	hasDarkBG               bool
+	renderer                *renderingv2.Renderer
+	fold                    map[string]bool
 	recentroles             []string
 	isblinking              bool
 	latestUpdate            any
@@ -545,6 +549,14 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 //	m.WithTextMessage(string(debug.Stack()))
 //}
 
+func (m *model) renderAll() {
+	for i := range m.convo {
+		rm := renderingv2.Convert(m.convo[i])
+		rm.Folded = m.fold[m.convo[i].MessageID.String()]
+		m.messages[i] = m.renderer.Render(rm)
+	}
+}
+
 func (m *model) renderConvo(full bool, reason string) {
 	full = full || m.latestRenderedIndex < 1
 	slog.Info("rendering", "full", full, "reason", reason)
@@ -592,15 +604,18 @@ func (m *model) renderConvo(full bool, reason string) {
 	}
 	if full {
 		// replace fully
-		rendering.RenderSlicePair(0, m.convo, m.messages, rendering.FormatMessage)
+		m.renderAll()
 		m.latestRenderedIndex = len(m.convo) - 1
 	} else {
 		l := len(m.convo)
 		if m.latestRenderedIndex >= l {
 			m.latestRenderedIndex = l - 1
 		}
-		rendering.RenderSlicePair(m.latestRenderedIndex, m.convo[m.latestRenderedIndex:],
-			m.messages[m.latestRenderedIndex:], rendering.FormatMessage)
+		for i := m.latestRenderedIndex; i < l; i++ {
+			rm := renderingv2.Convert(m.convo[i])
+			rm.Folded = m.fold[m.convo[i].MessageID.String()]
+			m.messages[i] = m.renderer.Render(rm)
+		}
 		m.latestRenderedIndex = l - 1
 	}
 	t3 = time.Now()
@@ -671,7 +686,7 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 		return *m, nil
 	}
 	id := m.convo[ci].MessageID.String()
-	rendering.ToggleFold(id)
+	m.fold[id] = !m.fold[id]
 	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci)
 	m.renderConvo(true, "toggled fold")
 	return *m, nil
@@ -737,12 +752,7 @@ func (m *model) gotoPage2() {
 	if m.mostRecentUsage.Usage != nil {
 		mostRecentRequestJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentUsage.Usage.TotalTokens)
 	}
-	r, err := rendering.Render(mostRecentRequestJS, tuilite.StyleB)
-	if err != nil {
-		slog.Error("rend", "err", err)
-	} else {
-		mostRecentRequestJS = r
-	}
+	mostRecentRequestJS = renderingv2.Renderer{}.RenderString(mostRecentRequestJS)
 	m.viewport.SetContent(mostRecentRequestJS)
 }
 
@@ -757,12 +767,7 @@ func (m *model) gotoPage3() {
 		}
 	}
 
-	r, err := rendering.Render(mostRecentResponseJS, tuilite.StyleB)
-	if err != nil {
-		slog.Error("rend", "err", err)
-	} else {
-		mostRecentResponseJS = r
-	}
+	mostRecentResponseJS = renderingv2.Renderer{}.RenderString(mostRecentResponseJS)
 	m.viewport.SetContent(mostRecentResponseJS)
 }
 

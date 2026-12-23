@@ -45,10 +45,10 @@ type RenderedMessage struct {
 
 // ToolCall describes a single assistant tool invocation.
 type ToolCall struct {
-	ID       string
-	Index    int
-	Name     string
-	Arguments string // raw JSON arguments string (may be pretty-printed)
+	ID        string
+	Index     int
+	Name      string
+	Arguments string // raw JSON arguments string
 }
 
 // FoldedSummary returns the single-line minimized summary of rm,
@@ -87,8 +87,6 @@ func (rm RenderedMessage) FoldedSummary() string {
 
 // ToolName returns the tool name for tool-role messages.
 func (rm RenderedMessage) ToolName() string {
-	// Derived from Aux? No — keep it simple: callers set From/Content.
-	// For tool messages, From holds the tool name in practice.
 	return rm.From
 }
 
@@ -99,10 +97,10 @@ func (rm RenderedMessage) ToolName() string {
 // set rm.Folded before calling Renderer.Render.
 func Convert(cm mllm.ChatMessage) RenderedMessage {
 	rm := RenderedMessage{
-		ID:         cm.MessageID.String(),
-		Role:       cm.Role,
-		From:       cm.From,
-		CreatedAt:  cm.CreatedAt.Format("15:04:05"),
+		ID:        cm.MessageID.String(),
+		Role:      cm.Role,
+		From:      cm.From,
+		CreatedAt: cm.CreatedAt.Format("15:04:05"),
 	}
 
 	if cm.Aux != nil {
@@ -112,7 +110,11 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 
 	if cm.IsEmpty() {
 		if len(cm.PendingToolCalls) != 0 {
-			rm.Pending = pendingToolCallsString(cm.PendingToolCalls)
+			js := cm.PendingToolCalls.Combined().ToJSON()
+			bb := ncode.TwistAny(js, func(v json.RawMessage) []byte {
+				return v
+			})
+			rm.Pending = "PENDING TOOL CALLS: " + string(bytesJoin(bb, []byte("\n")))
 			return rm
 		}
 		rm.Content = "[empty message] " + ncode.JSONString(cm)
@@ -173,26 +175,7 @@ func firstLine(s string) string {
 	return ""
 }
 
-// pendingToolCallsString renders pending tool calls as a single line.
-func pendingToolCallsList(calls any) string {
-	bb := ncode.TwistAny(calls, func(v json.RawMessage) []byte {
-		return v
-	})
-	return "PENDING TOOL CALLS: " + string(bytesJoin(bb, []byte("\n")))
-}
-
-func pendingToolCallsString(calls any) string {
-	bb := ncode.TwistAny(calls, func(v json.RawMessage) []byte {
-		return v
-	})
-	return "PENDING TOOL CALLS: " + string(bytesJoin(bb, []byte("\n")))
-}
-
 func bytesJoin(bb [][]byte, sep []byte) []byte {
-	return bytesJoinImpl(bb, sep)
-}
-
-func bytesJoinImpl(bb [][]byte, sep []byte) []byte {
 	if len(bb) == 0 {
 		return nil
 	}
