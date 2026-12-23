@@ -300,7 +300,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		if m.convo[at].IsBlank() || !msg.M.IsBlank() {
 			m.convo[at] = msg.M //m.convo[at].Add(msg.M)
 		}
-		m.renderConvo(false)
+		m.renderConvo(false, "ui frag")
 		return m.UpdateBoth()
 	case tea.WindowSizeMsg:
 		m.Size.WindowSizeMsg = msg
