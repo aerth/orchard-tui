@@ -250,7 +250,7 @@ func (m *model) initialize() {
 			Role:    "user",
 			Content: fmt.Sprintf("(automated system message) The conversation has resumed after %s since the most recent message.", time.Since(topTime).Truncate(time.Second)),
 		}.ToThreadMessage("", m.ocfg.E.ThreadID), "")
-		m.renderConvo(false)
+		m.renderConvo(false, "initialize")
 	}
 	if len(m.convo) != 0 {
 		if top := m.convo.TopRole("assistant"); top.Usage != nil {
@@ -375,7 +375,7 @@ func (m *model) resizer(full bool) {
 	if d := time.Since(t1); d > time.Millisecond*600 {
 		slog.Warn("slow resize before render", "d", d.String(), "d2", time.Since(t2).String()) // this one
 	}
-	m.renderConvo(full)
+	m.renderConvo(full, "resizer")
 }
 
 var (
@@ -534,7 +534,7 @@ func (m *model) withAnyAux(v any) model {
 	latest := mllm.Message{}.ToThreadMessage("", m.threadID)
 	latest.Aux = v
 	m.appendConvoMessage(*latest, fmt.Sprint(v))
-	m.renderConvo(false)
+	m.renderConvo(false, "added aux message")
 	return *m
 }
 
@@ -546,9 +546,9 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 //	m.WithTextMessage(string(debug.Stack()))
 //}
 
-func (m *model) renderConvo(full bool) {
+func (m *model) renderConvo(full bool, reason string) {
 	full = full || m.latestRenderedIndex < 1
-	slog.Info("rendering", "full", full)
+	slog.Info("rendering", "full", full, "reason", reason)
 	if full {
 		slog.Info(string(debug.Stack()))
 	}
@@ -674,7 +674,7 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	id := m.convo[ci].MessageID.String()
 	rendering.ToggleFold(id)
 	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci)
-	m.renderConvo(true) // full re-render since line counts change
+	m.renderConvo(true, "toggled fold")
 	return *m, nil
 }
 
@@ -694,7 +694,7 @@ func (m *model) convoIndexAtLine(line int) int {
 // gotoPage1 full re-render
 func (m *model) gotoPage1() {
 	m.page = 1
-	m.renderConvo(true)
+	m.renderConvo(true, "page switch")
 	if m.Stickybottom {
 		m.viewport.GotoBottom()
 	}
