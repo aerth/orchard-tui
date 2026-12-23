@@ -39,13 +39,17 @@ var folded = map[string]bool{}
 func ToggleFold(id string) { folded[id] = !folded[id] }
 
 // IsFolded reports whether a message is currently folded.
-func IsFolded(id string) bool { return folded[id] }
+func IsFolded(id string) bool { return !folded[id] }
 
 // SetFold sets the folded state of a message by its ID.
-func SetFold(id string, f bool) { folded[id] = f }
+func SetFold(id string, f bool) { folded[id] = !f }
 
 // ClearFolded resets all fold state.
-func ClearFolded() { for k := range folded { delete(folded, k) } }
+func ClearFolded() {
+	for k := range folded {
+		delete(folded, k)
+	}
+}
 
 // FormatMessageRaw formats a ChatMessage into raw markdown text
 func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
