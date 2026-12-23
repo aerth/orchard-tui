@@ -590,6 +590,7 @@ func (m *model) renderConvo(full bool) {
 	if full {
 		// replace fully
 		rendering.RenderSlicePair(0, m.convo, m.messages, rendering.FormatMessage)
+		m.latestRenderedIndex = len(m.convo) - 1
 	} else {
 		l := len(m.convo)
 		if m.latestRenderedIndex >= l {
