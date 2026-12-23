@@ -256,9 +256,9 @@ func FoldedSummary(cm mllm.ChatMessage) string {
 		}
 	}
 	line = strings.ReplaceAll(line, "\n", " ")
-	if len(line) > 100 {
-		line = line[:97] + "…"
-	}
+	//if len(line) > 100 {
+	//	line = line[:97] + "…"
+	//}
 	return "▋" + label + " " + line
 }
 
@@ -276,8 +276,11 @@ func toolCallString(rawMessage []json.RawMessage) string {
 		switch call.Function.Name {
 		case "run_bash":
 			sb.WriteString("bash: ")
+			var bashargs struct {
+				Command string `json:"cmdline"`
+			}
 			json.Unmarshal(call.Function.Arguments, &bashargs)
-			sb.WriteString(string(call.Function.Arguments))
+			sb.WriteString(bashargs.Command)
 		default:
 			sb.WriteString(string(call.Function.Name))
 			sb.WriteString("(")
