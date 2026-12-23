@@ -1,62 +1,104 @@
-Based on the `slashcommands.go` file, here is a new version of the `docs/helpslash.md` documentation.
+Here's the new version of `docs/helpslash.md`, derived strictly from what `slashcommands.go` actually implements:
 
 ```markdown
 # Slash Commands
 
-Use the `/` prefix to execute commands directly from the prompt. You can also use `!` for shell commands and `:` for VCMD commands.
+Orchard TUI supports three kinds of prefixed input, plus a few bare-word commands.
 
-## General Command Syntax
+## Input Modes
 
-- `/command [args]` - Standard slash command.
-- `!command [args]` - Executes the command in a **Bash** shell. The output is displayed in a code block.
-- `:command [args]` - Executes a **VCMD** (Virtual Command). Use `:q`, `:quit`, or `:x` to exit.
+| Prefix | Behavior |
+| :--- | :--- |
+| `/command [args]` | Built-in slash command (this page). |
+| `!command [args]` | Run a **Bash** shell command (`bash -c`). Output is reported as a message in a fenced code block, including the exit code. Interruptible via Ctrl+C / SIGTERM / SIGHUP. |
+| `:command [args]` | Vim-style command. Supported: `:q`, `:quit`, `:x` (quit the TUI). |
 
----
+> **Notes on detection:** Multi-line pasted text is never treated as a command, and paths like `/foo/bar.txt` are recognized as paths, not commands. Bare words also work without a prefix: `cd`, `help`, `exit`, `quit`, `stop`.
 
-## Navigation & System
+## Session & Help
 
-| Command | Description | Usage |
-| :--- | :--- | :--- |
-| `/help` | Display this help menu. | `/help` |
-| `/version` | Show version and git commit. | `/version` |
-| `/buildinfo` | Show build time. | `/buildinfo` |
-| `/update` | Download and install the latest version of Orchard TUI in the background. | `/update` |
-| `/cd [dir]` | Change the current working directory. Supports `~/` expansion. | `/cd ~/projects` |
-| `/clear` | Clear the conversation history and reset the session. | `/clear` |
+| Command | Description |
+| :--- | :--- |
+| `/help` | Show basic help. |
+| `/help flags` | Show flags help. |
+| `/help slash` | Show this slash-commands help. |
+| `/help keybinds` | Show keybind help. |
+| `/help all` | Show flags + slash + keybind help. |
+| `/stop` | Cancel current generation (same as Ctrl+C). |
+| `/clear` | Wipe the conversation, delete stored thread messages, and re-initialize. |
+| `/exit`, `/quit` | Quit the TUI. |
 
-## Configuration & Models
+## Info & Updates
 
-| Command | Description | Usage |
-| :--- | :--- | :--- |
-| `/model` | Show or set the current LLM model. | `/model` (view) / `/model <name>` (set) |
-| `/host` | Show or set the LLM host URL. Resets headers on change. | `/host` (view) / `/host <url>` (set) |
-| `/think` | Show or toggle the "think" mode. | `/think` (view) / `/think true/false` (toggle) |
-| `/hide` | Toggle visibility of specific UI elements. | `/hide [think\|calls\|toolout\|usage]` |
-| `/debug` | Cycle through debug levels (0, 1, 2). | `/debug` |
-| `/role` | Show or set the current user role. | `/role` (view) / `/role <name>` (set) |
-| `/skill` | Add or remove skills from the active context. | `/skill <name>` (add) / `/skill -<name>` (remove) |
-| `/load` | Load content from a file into the prompt suffix. | `/load <filename>` |
+| Command | Description |
+| :--- | :--- |
+| `/version` | Print version and git commit. |
+| `/buildinfo` | Print build time. |
+| `/update` | Reinstall the latest `orchard-tui` in the background via `go install`. **Restart required** to run the new version. |
 
-## Data & Operations
+## Conversation Control
 
-| Command | Description | Usage |
-| :--- | :--- | :--- |
-| `/list` | List available items for models, roles, jobs, or tools. | `/list [models\|roles\|jobs\|tools]` |
-| `/list_jobs` | List all currently running background jobs. | `/list_jobs` |
-| `/attach` | Attach a file/image to the next message. | `/attach <path>` (aliases: `/image`, `/img`) |
-| `/approve` | Approve a pending request by ID. | `/approve <uuid>` |
-| `/deny` | Deny a pending request by ID. | `/deny <uuid>` |
-| `/compress` | Compress the conversation history (Shrink). | `/compress` (aliases: `/compact`, `/shrink`) |
-| `/undo` | Undo the last action (Not implemented). | `/undo` |
+| Command | Description |
+| :--- | :--- |
+| `/truncate [N]` | Cut the conversation to the last N messages (default: 10). Cancels generation first. |
+| `/compact [N]` | Compress the conversation now (alias: `/compression`). No args uses defaults. `N < 1000` sets a message-count threshold; `N >= 1000` sets a token-count threshold. Wait for compression before sending a new message. |
+| `/undo` | Not implemented yet. |
 
----
+## Configuration
+
+| Command | Description |
+| :--- | :--- |
+| `/model [name]` | Show current model, or set it (via reconfig). |
+| `/host [url]` | Show current API host, or set it. **Changing the host resets headers** — re-apply keys via `/key` or `/envfile`. |
+| `/role [name]` | Show the current role, or switch to one (validated against available roles). |
+| `/think [true\|false]` | Show or set "think" mode. |
+| `/debug` | Cycle the debug level through 0 → 1 → 2. |
+| `/hide [what]` | Show current state, or toggle hiding of `think`, `calls`, `toolout`, or `usage`. |
+| `/skill <name>` | Add a skill to the active set. |
+| `/skill -<name>` | Remove a skill (`/skill -all` removes all). |
+| `/load <file>` | Append a file's contents (with `~` expansion) to the prompt suffix. |
+
+## Attachments
+
+| Command | Description |
+| :--- | :--- |
+| `/attach <path>` | Attach an image to the next message. Aliases: `/image`, `/img`. |
+
+## Background Jobs & Approvals
+
+| Command | Description |
+| :--- | :--- |
+| `/list tools` | List available tools. |
+| `/list models` | List models (from `/v1/models` response, JSON-formatted). |
+| `/list roles` | List roles. |
+| `/list jobs` | List background jobs. |
+| `/list_jobs` | List background jobs (same info, plain format). |
+| `/approve <uuid>` | Approve a pending request by ID. |
+| `/deny <uuid>` | Deny a pending request by ID. |
+
+## Filesystem
+
+| Command | Description |
+| :--- | :--- |
+| `/cd <dir>` | Change the working directory (`~` and `$HOME` expansion supported). Injects an automated message noting the new directory so the model is aware. |
+
+> Note: `!cd <dir>` also works — it is treated as `/cd <dir>` rather than run through bash.
 
 ## Examples
 
-- **Change directory:** `!cd ~/Downloads`
-- **Switch model:** `/model gpt-4o`
-- **Toggle Tool Output:** `/hide toolout`
-- **Add a tool skill:** `/skill coding`
-- **Remove a skill:** `/skill -coding`
-- **Attach an image:** `/image ./screenshot.png`
+```text
+/help all
+/model gpt-5.2
+/host https://api.example.com
+/skill -coding
+/load ~/notes/personality.md
+/image ./screenshot.png
+/truncate 20
+/compact 1500
+/deny 3f1c9a2e-0b44-4c8f-9f1a-2d7e6b5a8c01
+!ls -la
+:q
 ```
+```
+
+Key corrections vs. the old doc: `/compress` and `/shrink` aren't real commands (the code implements `compact` and `compression` only), `/truncate` was missing entirely, and the old `!cd` example was misleading (the code special-cases it to behave like `/cd`).

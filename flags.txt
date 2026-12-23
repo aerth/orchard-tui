@@ -1,4 +1,3 @@
-Usage of bin/orchard-tui:
   -C value
     	switch directory first
   -add-system value
@@ -11,6 +10,8 @@ Usage of bin/orchard-tui:
     	compact all tool outputs that are larger than n characters (0 disable, see also --tool-ephemeral) (default 1000)
   -bot-name string
     	bot name used in some places (default "Orchard")
+  -c value
+    	config file path (yaml)
   -db string
     	path to sqlite db file (optional, for persistence. in-memory usage: "file::memory:?cache=shared")
   -delete-thread value
@@ -72,7 +73,7 @@ Usage of bin/orchard-tui:
   -tool value
     	add one or comma/space-separated list of tools to be allowed. may be used multiple times.
   -tool-ephemeral int
-    	forget tool outputs after this many messages, 0 to disable (default 20)
+    	forget tool outputs after this many messages, 0 to disable (default 10)
   -toolhook value
     	add tool hook, a shell cmdline for after running tool by name. (can be used multiple times) in format toolname:commandline. use quotes. for example: --toolhook "apply_patch_id:make lint" or --toolhook "all:make lint"
   -ui-fps value
