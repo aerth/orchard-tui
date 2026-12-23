@@ -258,7 +258,7 @@ func FoldedSummary(cm mllm.ChatMessage) string {
 	if len(line) > 100 {
 		line = line[:97] + "…"
 	}
-	return "▸ " + label + " " + line
+	return "▋" + label + " " + line
 }
 
 func indent(s string, i int) string {
