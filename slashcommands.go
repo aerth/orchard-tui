@@ -30,7 +30,7 @@ import (
 
 func (m *model) addNewM(msg mllm.ChatMessage) {
 	m.appendConvoMessage(msg, "")
-	m.renderConvo(false)
+	m.renderConvo(false, "addNewM")
 }
 
 func (m *model) addNewMessage(role string, content string) {
