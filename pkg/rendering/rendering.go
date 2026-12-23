@@ -149,6 +149,9 @@ func SetMdRend(hasDarkBG bool, width int) *tuilite.MarkdownRenderer {
 type FormatterFunc = func(m mllm.ChatMessage) string
 
 func FormatMessage(cm mllm.ChatMessage) string {
+	if cm.Role == "tool" && HideToolOut {
+		return ""
+	}
 	x := v1{}.FormatMessageRaw(cm)
 	if x == "" {
 		return "(Empty)"

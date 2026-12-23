@@ -27,7 +27,7 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 		}
 		return fmt.Sprintf("[empty message] %s", ncode.JSONString(cm))
 	}
-	if cm.Role == "tool" && HideToolOut {
+	if cm.Role == "tool" && HideToolOut && cm.ToolName != "edit_replace" {
 		return ""
 	}
 	if cm.Role == "tool" && mllm.Defaults.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.Defaults.TruncateLogToolOutChars {

@@ -180,17 +180,6 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	case "update":
 		go doUpdate()
 		return *m, nil
-	case "tools":
-		if len(args) == 1 {
-			return m.printf("Available tools:\n%s", strings.Join(m.ocfg.Toolbox.Names(), "\n")), nil
-		}
-		switch args[1] {
-		case "update":
-			return m.printf("Not implemented"), nil
-		case "install":
-			return m.printf("Not implemented"), nil
-		}
-		return *m, nil
 	case "version":
 		return m.printf("%s %s", version, gitcommit), nil
 	case "buildinfo":
@@ -233,9 +222,11 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		}), nil
 	case "list":
 		if len(args) == 1 {
-			return m.WithTextMessage("Usage: /list [models|roles|jobs]"), nil
+			return m.WithTextMessage("Usage: /list [models|roles|jobs|tools]"), nil
 		}
 		switch args[1] {
+		case "tools":
+			return m.printf("Available tools:\n%s", strings.Join(m.ocfg.Toolbox.Names(), "\n")), nil
 		case "models":
 			j, _ := m.ocfg.E.ListModels()
 			return m.WithTextMessage("response /v1/models:\n" + wrapjson(j.IDS())), nil

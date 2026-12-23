@@ -41,11 +41,8 @@ Use the `/` prefix to execute commands directly from the prompt. You can also us
 
 | Command | Description | Usage |
 | :--- | :--- | :--- |
-| `/list` | List available items for models, roles, or jobs. | `/list [models\|roles\|jobs]` |
+| `/list` | List available items for models, roles, jobs, or tools. | `/list [models\|roles\|jobs\|tools]` |
 | `/list_jobs` | List all currently running background jobs. | `/list_jobs` |
-| `/tools` | List available tools in the toolbox. | `/tools` |
-| `/tools update` | Update tools (Not implemented). | `/tools update` |
-| `/tools install` | Install tools (Not implemented). | `/tools install` |
 | `/attach` | Attach a file/image to the next message. | `/attach <path>` (aliases: `/image`, `/img`) |
 | `/approve` | Approve a pending request by ID. | `/approve <uuid>` |
 | `/deny` | Deny a pending request by ID. | `/deny <uuid>` |
