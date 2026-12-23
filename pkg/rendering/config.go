@@ -3,7 +3,6 @@ package rendering
 import (
 	"bytes"
 	"fmt"
-	"time"
 
 	"github.com/aerth/mostly/mllm"
 )
@@ -34,43 +33,9 @@ func DefaultConfig() Config {
 	}
 }
 
-// Stats is a local copy of mllm.Stats for rendering summary strings,
-// so we don't depend on mllm.Defaults or mllm.NewStats.
-type Stats struct {
-	Usage              *mllm.Usage
-	Timings            *mllm.Timings
-	TotalDuration      time.Duration
-	PromptEvalDuration time.Duration
-	EvalDuration       time.Duration
-	PromptEvalCount    int
-	EvalCount          int
-}
+type Stats = mllm.Stats
 
-// NewStats builds a local Stats from mllm usage/timings.
-func NewStats(u *mllm.Usage, ti *mllm.Timings) Stats {
-	pt := 0
-	if u != nil && u.PromptTokens != nil {
-		pt = *u.PromptTokens
-	}
-	ec := 0
-	if u != nil && u.CompletionTokens != nil {
-		ec = *u.CompletionTokens
-	}
-
-	gti := ti
-	if ti == nil {
-		gti = new(mllm.Timings)
-	}
-	return Stats{
-		Usage:              u,
-		Timings:            ti,
-		TotalDuration:      time.Duration((gti.PromptMs + gti.PredictedMs) * float64(time.Millisecond)),
-		PromptEvalDuration: time.Duration(gti.PromptMs * float64(time.Millisecond)),
-		EvalDuration:       time.Duration(gti.PredictedMs * float64(time.Millisecond)),
-		PromptEvalCount:    pt,
-		EvalCount:          ec,
-	}
-}
+var NewStats = mllm.NewStats
 
 // SummaryString formats the stats into a human-readable summary string.
 func (st Stats) SummaryString() string {
