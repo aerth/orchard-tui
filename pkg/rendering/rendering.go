@@ -247,7 +247,7 @@ func FoldedSummary(cm mllm.ChatMessage) string {
 	}
 	if line == "" {
 		if len(cm.ToolCalls) > 0 {
-			line = fmt.Sprintf("%d tool call(s)", len(cm.ToolCalls))
+			line = fmt.Sprintf("tool call: %s", cm.ToolCalls)
 		} else if cm.Reasoning != "" {
 			line = "(thinking…)"
 		} else {
