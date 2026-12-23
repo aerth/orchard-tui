@@ -13,6 +13,40 @@ import (
 
 type v1 struct{}
 
+// cfg is the local rendering configuration, replacing mllm.Defaults.
+var cfg = DefaultConfig()
+
+// SetConfig replaces the local rendering configuration.
+func SetConfig(c Config) { cfg = c }
+
+// SetHideUsageStats toggles hiding of usage/timing stats.
+func SetHideUsageStats(hide bool) { cfg.HideUsageStats = hide }
+
+// SetHideThink toggles hiding of reasoning blocks.
+func SetHideThink(hide bool) { cfg.HideThink = hide }
+
+// SetHideToolCalls toggles hiding of tool call blocks.
+func SetHideToolCalls(hide bool) { cfg.HideToolCalls = hide }
+
+// GetConfig returns the current local rendering configuration.
+func GetConfig() Config { return cfg }
+
+// folded tracks which messages are currently folded (minimized to one line).
+// Keyed by message ID string.
+var folded = map[string]bool{}
+
+// ToggleFold toggles the folded state of a message by its ID.
+func ToggleFold(id string) { folded[id] = !folded[id] }
+
+// IsFolded reports whether a message is currently folded.
+func IsFolded(id string) bool { return folded[id] }
+
+// SetFold sets the folded state of a message by its ID.
+func SetFold(id string, f bool) { folded[id] = f }
+
+// ClearFolded resets all fold state.
+func ClearFolded() { for k := range folded { delete(folded, k) } }
+
 // FormatMessageRaw formats a ChatMessage into raw markdown text
 func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Aux != nil {
@@ -30,8 +64,8 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Role == "tool" && HideToolOut && cm.ToolName != "edit_replace" {
 		return ""
 	}
-	if cm.Role == "tool" && mllm.Defaults.TruncateLogToolOutChars > 0 && len(cm.Content) > mllm.Defaults.TruncateLogToolOutChars {
-		cm.Content = cm.Content[:mllm.Defaults.TruncateLogToolOutChars]
+	if cm.Role == "tool" && cfg.TruncateLogToolOutChars > 0 && len(cm.Content) > cfg.TruncateLogToolOutChars {
+		cm.Content = cm.Content[:cfg.TruncateLogToolOutChars]
 	}
 
 	if cm.Role != "" && cm.Role != "assistant" {
@@ -54,12 +88,8 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	buf.WriteString(cm.From)
 	buf.WriteString(": ")
 
-	//mllm.HideThink = true // TODO actual hide think here
-	// old: think, content, tools
-	//_ = mllm.NewHandlerOut(&buf, "", "").HandleChat(mllm.ChatResponse{Done: true, Message: cm.Message})
-
-	// new: do it here
-	if !mllm.Defaults.HideThink && cm.Reasoning != "" {
+	// new: do it here using local config
+	if !cfg.HideThink && cm.Reasoning != "" {
 		buf.WriteString("\n")
 		buf.WriteString(italicMarkdown(cm.Reasoning))
 		buf.WriteString("\n")
@@ -67,20 +97,19 @@ func (v1) FormatMessageRaw(cm mllm.ChatMessage) string {
 	if cm.Content != "" {
 		buf.WriteString(cm.Content)
 	}
-	if !mllm.Defaults.HideToolCalls {
+	if !cfg.HideToolCalls {
 		for _, v := range cm.ToolCalls {
 			buf.WriteString("\ntool call\n```json\n")
-			//	_ = mllm.ToolWriter(&buf, v)
 			var call mllm.Call[json.RawMessage]
 			_ = json.Unmarshal(v, &call)
 			_ = json.NewEncoder(&buf).Encode(call.Function)
 			buf.WriteString("\n```\n")
 		}
 	}
-	if !mllm.Defaults.HideUsageStats {
+	if !cfg.HideUsageStats {
 		if cm.Usage != nil && cm.Timings != nil { // TODO: ollama /v1 has no timings...
 			buf.WriteString("\n\n")
-			buf.WriteString(indent(italicMarkdown(mllm.NewStats(cm.Usage, cm.Timings).SummaryString()), 2))
+			buf.WriteString(indent(italicMarkdown(NewStats(cm.Usage, cm.Timings).SummaryString()), 2))
 			buf.WriteString("\n")
 			if cm.Usage.TotalTokens != nil {
 				fmt.Fprintf(&buf, "  *total count:          %d tokens*\n", *cm.Usage.TotalTokens)

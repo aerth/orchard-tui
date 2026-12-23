@@ -152,6 +152,10 @@ func FormatMessage(cm mllm.ChatMessage) string {
 	if cm.Role == "tool" && HideToolOut {
 		return ""
 	}
+	id := cm.MessageID.String()
+	if IsFolded(id) {
+		return FoldedSummary(cm)
+	}
 	x := v1{}.FormatMessageRaw(cm)
 	if x == "" {
 		return "(Empty)"
@@ -219,6 +223,43 @@ func italicMarkdown(s string) string {
 }
 
 var HideToolOut = false
+
+// FoldedSummary renders a single-line minimized summary of a message,
+// prefixed with a fold indicator (▸) so the user knows it can be expanded.
+func FoldedSummary(cm mllm.ChatMessage) string {
+	who := cm.Role
+	if who == "" {
+		who = "?"
+	}
+	label := who + ":"
+	if cm.ToolName != "" {
+		label = "tool:" + cm.ToolName
+	} else if cm.From != "" {
+		label = who + " (" + cm.From + "):"
+	}
+	// first non-empty line of content, truncated
+	line := ""
+	for _, l := range strings.Split(cm.Content, "\n") {
+		if strings.TrimSpace(l) != "" {
+			line = strings.TrimSpace(l)
+			break
+		}
+	}
+	if line == "" {
+		if len(cm.ToolCalls) > 0 {
+			line = fmt.Sprintf("%d tool call(s)", len(cm.ToolCalls))
+		} else if cm.Reasoning != "" {
+			line = "(thinking…)"
+		} else {
+			line = "(empty)"
+		}
+	}
+	line = strings.ReplaceAll(line, "\n", " ")
+	if len(line) > 100 {
+		line = line[:97] + "…"
+	}
+	return "▸ " + label + " " + line
+}
 
 func indent(s string, i int) string {
 	if s == "" {

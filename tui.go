@@ -444,6 +444,9 @@ type model struct {
 	textarea            textarea.Model    // customized in [NewTextarea]()
 	messages            []string          // TODO: rename to rendered
 	convo               mllm.ChatMessages // convo is list of chat-or-ui messages
+	// lineMap maps viewport line index to convo index, for mouse-click folding.
+	// Populated in renderConvo; nil when fold is unavailable.
+	lineMap []int
 	latestRenderedIndex int
 
 	startAt int // for keeping old messages visible in ui but not using in requests
@@ -595,14 +598,92 @@ func (m *model) renderConvo(full bool) {
 		m.latestRenderedIndex = l - 1
 	}
 	t3 = time.Now()
+	m.buildLineMap()
 	m.viewport.SetContent(strings.Join(m.messages, "\n"))
 	if m.Stickybottom {
 		m.viewport.GotoBottom()
 	}
 }
 
+// buildLineMap populates m.lineMap so viewport line indices can be mapped
+// back to conversation message indices (for mouse-click fold toggling).
+// It accounts for soft-wrapping: each message's lines are wrapped to the
+// viewport width and each wrapped row maps back to that message.
+func (m *model) buildLineMap() {
+	width := m.viewport.Width()
+	if width <= 0 {
+		width = 80
+	}
+	n := len(m.messages)
+	m.lineMap = make([]int, 0, n*2)
+	for i, msg := range m.messages {
+		for _, line := range strings.Split(msg, "\n") {
+			w := lipgloss.Width(line)
+			rows := (w + width - 1) / width
+			if rows < 1 {
+				rows = 1
+			}
+			for r := 0; r < rows; r++ {
+				m.lineMap = append(m.lineMap, i)
+			}
+		}
+		if i < n-1 {
+			// messages are joined with "\n"; the separator line
+			// maps to the preceding message
+			m.lineMap = append(m.lineMap, i)
+		}
+	}
+}
+
 func (m *model) mkview() {
 	m.viewportView = m.viewport.View() // SLOW 28ms?
+}
+
+// toggleFoldAt toggles the fold state of the message at the given terminal
+// row (y). Clicks above the viewport content area are ignored. When the
+// clicked message is found, its fold state is flipped and the conversation
+// is fully re-rendered.
+func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
+	if len(m.lineMap) == 0 || len(m.convo) == 0 || m.page > 1 {
+		return *m, nil
+	}
+	// Viewport starts after any header line; rows below the viewport
+	// (status line / textarea) are ignored.
+	top := 0
+	if m.rr != "" {
+		top++
+	}
+	row := y - top
+	if row < 0 {
+		return *m, nil
+	}
+	line := m.viewport.YOffset() + row
+	if line >= m.viewport.TotalLineCount() {
+		return *m, nil
+	}
+	_ = x // fold applies to whole message regardless of column
+	ci := m.convoIndexAtLine(line)
+	if ci < 0 || ci >= len(m.convo) {
+		return *m, nil
+	}
+	id := m.convo[ci].MessageID.String()
+	rendering.ToggleFold(id)
+	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci)
+	m.renderConvo(true) // full re-render since line counts change
+	return *m, nil
+}
+
+// convoIndexAtLine maps a viewport content line index to a conversation
+// index using m.lineMap (built in renderConvo).
+func (m *model) convoIndexAtLine(line int) int {
+	if line < 0 || len(m.lineMap) == 0 {
+		return -1
+	}
+	if line >= len(m.lineMap) {
+		// click beyond last mapped line maps to last message
+		return len(m.lineMap) - 1
+	}
+	return m.lineMap[line]
 }
 
 // gotoPage1 full re-render

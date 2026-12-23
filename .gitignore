@@ -14,3 +14,6 @@ TODO.md
 *.tmp
 *.sqlite
 *.sqlite3
+*.rej
+*.orig
+*.bak

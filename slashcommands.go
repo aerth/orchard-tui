@@ -254,22 +254,22 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		}), nil
 	case "hide":
 		if len(args) != 2 {
-			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", mllm.Defaults.HideThink, mllm.Defaults.HideToolCalls, rendering.HideToolOut, mllm.Defaults.HideUsageStats)), nil
+			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", rendering.GetConfig().HideThink, rendering.GetConfig().HideToolCalls, rendering.HideToolOut, rendering.GetConfig().HideUsageStats)), nil
 		}
 		switch args[1] {
 		default:
 			return m.WithTextMessage("usage: /hide [think|calls|toolout|usage] to toggle display"), nil
 		case "think":
-			mllm.Defaults.HideThink = !mllm.Defaults.HideThink
+			rendering.SetHideThink(!rendering.GetConfig().HideThink)
 			m.renderConvo(true)
 		case "calls":
-			mllm.Defaults.HideToolCalls = !mllm.Defaults.HideToolCalls
+			rendering.SetHideToolCalls(!rendering.GetConfig().HideToolCalls)
 			m.renderConvo(true)
 		case "toolout":
 			rendering.HideToolOut = !rendering.HideToolOut
 			m.renderConvo(true)
 		case "usage":
-			mllm.Defaults.HideUsageStats = !mllm.Defaults.HideUsageStats
+			rendering.SetHideUsageStats(!rendering.GetConfig().HideUsageStats)
 			m.renderConvo(true)
 		}
 

@@ -145,6 +145,8 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		}
 		//	slog.Info("mouse", "m", msg.Button, "k", msg.String(), "sticky", m.Stickybottom, "atbot", m.viewport.AtBottom())
 		return m, cmd
+	case tea.MouseClickMsg: // click to fold/unfold messages
+		return m.toggleFoldAt(msg.X, msg.Y)
 	case struct{}: // re-render full
 		slog.Warn("rerender request from elsewhere")
 		m.renderConvo(true)
