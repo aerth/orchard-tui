@@ -318,12 +318,12 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.latestRenderedIndex = 0
 		l := len(m.convo)
 		if l < n {
-			m.renderConvo(true, "truncate")
+			m.renderConvo(false, "truncate")
 			return m.WithTextMessage(fmt.Sprintf("not enough messages to truncate (%d > %d)", n, l)), nil
 		}
 		m.convo = m.convo[l-n:]
 		m.messages = m.messages[l-n:]
-		m.renderConvo(true, "truncate")
+		m.renderConvo(false, "truncate")
 		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
 
 	case "compact", "compression":
@@ -377,7 +377,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.messages = make([]string, 0, 10000)
 		m.startAt = 0
 		m.latestRenderedIndex = 0
-		m.renderConvo(true)
+		m.renderConvo(true, "clear")
 		if m.ocfg.DB != nil {
 			// TODO: log etc
 			_, _ = m.ocfg.DB.Where("thread = ?", m.threadID).Delete(context.TODO())
@@ -404,7 +404,6 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			return m.UpdateViewport(nil, "")
 		}
 		m.addNewMessage("user", fmt.Sprintf("(automated system message) Directory has change, current working directory: %q (user requested)", wd))
-		m.renderConvo(false)
 		return m.UpdateViewport(nil, "")
 
 	}
