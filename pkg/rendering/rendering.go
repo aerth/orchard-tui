@@ -2,6 +2,7 @@
 package rendering
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -247,7 +248,7 @@ func FoldedSummary(cm mllm.ChatMessage) string {
 	}
 	if line == "" {
 		if len(cm.ToolCalls) > 0 {
-			line = fmt.Sprintf("tool call: %s", cm.ToolCalls)
+			line = fmt.Sprintf("tool call: %s", toolCallString(cm.ToolCalls))
 		} else if cm.Reasoning != "" {
 			line = "(thinking…)"
 		} else {
@@ -259,6 +260,20 @@ func FoldedSummary(cm mllm.ChatMessage) string {
 		line = line[:97] + "…"
 	}
 	return "▋" + label + " " + line
+}
+
+func toolCallString(rawMessage []json.RawMessage) string {
+	if len(rawMessage) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for i, raw := range rawMessage {
+		if i > 0 {
+			sb.WriteString("\n")
+		}
+		sb.WriteString(string(raw))
+	}
+	return sb.String()
 }
 
 func indent(s string, i int) string {
