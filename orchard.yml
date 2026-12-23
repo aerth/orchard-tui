@@ -1,7 +1,7 @@
 # orchard config (orchard.yml)
 # if found in current directory, provides useful customization options
 toolhooks:
-  apply_patch_id: make lint
+  apply_patch_id: make lintfix
   all: notify-send "ToolCall-$TOOL_NAME" "$TOOL_ARGS"
 args:
   all:

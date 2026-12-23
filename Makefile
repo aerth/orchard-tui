@@ -36,6 +36,9 @@ lint:
 	@! golangci-lint run  | grep -v '^0 issues.$$'
 lintfix:
 	@! golangci-lint run --fix | grep -v '^0 issues.$$'
+autolint: lintfix goimports
+goimports:
+	@! goimports -w 
 
 dev:
 	@test ! -e go.dev.work || GOWORK=$${PWD}/go.dev.work ${MAKE} build install
