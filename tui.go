@@ -647,16 +647,14 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	if len(m.lineMap) == 0 || len(m.convo) == 0 || m.page > 1 {
 		return *m, nil
 	}
-	// Viewport starts after any header line; rows below the viewport
-	// (status line / textarea) are ignored.
-	top := 0
-	if m.rr != "" {
-		top++
-	}
-	row := y - top
-	if row < 0 {
+	// The viewport is rendered first (top of screen), then the status
+	// line (rr) and textarea below. Clicks at/below the viewport bottom
+	// (status line, textarea) are ignored.
+	vpH := m.viewport.Height()
+	if y >= vpH {
 		return *m, nil
 	}
+	row := y
 	line := m.viewport.YOffset() + row
 	if line >= m.viewport.TotalLineCount() {
 		return *m, nil
