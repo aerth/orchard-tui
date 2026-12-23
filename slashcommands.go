@@ -261,16 +261,16 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			return m.WithTextMessage("usage: /hide [think|calls|toolout|usage] to toggle display"), nil
 		case "think":
 			rendering.SetHideThink(!rendering.GetConfig().HideThink)
-			m.renderConvo(true)
+			m.renderConvo(true, "toggle hide think")
 		case "calls":
 			rendering.SetHideToolCalls(!rendering.GetConfig().HideToolCalls)
-			m.renderConvo(true)
+			m.renderConvo(true, "toggle hide calls")
 		case "toolout":
 			rendering.HideToolOut = !rendering.HideToolOut
-			m.renderConvo(true)
+			m.renderConvo(true, "toggle hide toolout")
 		case "usage":
 			rendering.SetHideUsageStats(!rendering.GetConfig().HideUsageStats)
-			m.renderConvo(true)
+			m.renderConvo(true, "toggle hide usage")
 		}
 
 		return *m, nil
@@ -318,12 +318,12 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.latestRenderedIndex = 0
 		l := len(m.convo)
 		if l < n {
-			m.renderConvo(true)
+			m.renderConvo(true, "truncate")
 			return m.WithTextMessage(fmt.Sprintf("not enough messages to truncate (%d > %d)", n, l)), nil
 		}
 		m.convo = m.convo[l-n:]
 		m.messages = m.messages[l-n:]
-		m.renderConvo(true)
+		m.renderConvo(true, "truncate")
 		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
 
 	case "compact", "compression":
