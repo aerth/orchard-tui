@@ -271,6 +271,8 @@ func toolCallString(rawMessage []json.RawMessage) string {
 		if i > 0 {
 			sb.WriteString("\n")
 		}
+		var call mllm.Call[json.RawMessage]
+		_ = json.Unmarshal(raw, &call)
 		sb.WriteString(string(raw))
 	}
 	return sb.String()
