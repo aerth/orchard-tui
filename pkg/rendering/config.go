@@ -38,7 +38,7 @@ type Stats = mllm.Stats
 var NewStats = mllm.NewStats
 
 // SummaryString formats the stats into a human-readable summary string.
-func (st Stats) SummaryString() string {
+func SummaryString(st Stats) string {
 	var buf bytes.Buffer
 	_ = doSummary(&buf, st)
 	return buf.String()
