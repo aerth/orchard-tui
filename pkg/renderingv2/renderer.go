@@ -156,8 +156,10 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 	// Aux / error
 	if rm.Aux != "" {
 		buf.WriteString("\n")
-		if strings.HasPrefix(rm.Aux, "Error: ") {
-			buf.WriteString(r.styles.errorStyle.Render("Error:") + " " + strings.TrimPrefix(rm.Aux, "Error: "))
+		if after, ok := strings.CutPrefix(rm.Aux, "Error: "); ok {
+			buf.WriteString(r.styles.errorStyle.Render("Error:"))
+			buf.WriteString(" ")
+			buf.WriteString(after)
 		} else {
 			buf.WriteString(r.styles.infoStyle.Render(rm.Aux))
 		}
@@ -166,8 +168,14 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 
 	// Thinking block
 	if !cfg.HideThink && rm.Thinking != "" {
+		think := strings.TrimSpace(rm.Thinking)
+		if mdrend != nil {
+			if y, err := mdrend.Render(think, tuilite.StyleA); err == nil && strings.TrimSpace(y) != "" {
+				think = y
+			}
+		}
 		buf.WriteString("\n")
-		buf.WriteString(r.styles.thinking.Render(rm.Thinking))
+		buf.WriteString(r.styles.thinking.Render(think))
 		buf.WriteString("\n")
 	}
 
@@ -185,16 +193,22 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 	}
 
 	// Tool calls
-	if !cfg.HideToolCalls {
-		for _, tc := range rm.ToolCalls {
+	for _, tc := range rm.ToolCalls {
+		buf.WriteString(r.styles.toolcall.Render("tool call:"))
+		buf.WriteString(" ")
+		buf.WriteString(tc.Name)
+		buf.WriteString("\n")
+		if !cfg.HideToolCalls {
+			args := tc.Arguments
+			if mdrend != nil {
+				if y, err := mdrend.Render("\n```json\n"+tc.Arguments+"\n```\n", tuilite.StyleA); err == nil && strings.TrimSpace(y) != "" {
+					args = y
+				}
+			}
+			buf.WriteString(strings.TrimRight(args, "\n"))
 			buf.WriteString("\n")
-			buf.WriteString(r.styles.toolcall.Render("tool call:"))
-			buf.WriteString(" ")
-			buf.WriteString(tc.Name)
-			buf.WriteString("\n```json\n")
-			buf.WriteString(tc.Arguments)
-			buf.WriteString("\n```\n")
 		}
+
 	}
 
 	// Tool output (tool role)
@@ -203,11 +217,23 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 			// hidden entirely
 		} else if cfg.TruncateLogToolOutChars > 0 && len(rm.ToolOut) > cfg.TruncateLogToolOutChars {
 			buf.WriteString("\n")
-			buf.WriteString(rm.ToolOut[:cfg.TruncateLogToolOutChars])
+			out := rm.ToolOut[:cfg.TruncateLogToolOutChars]
+			if mdrend != nil {
+				if y, err := mdrend.Render(out, tuilite.StyleA); err == nil && strings.TrimSpace(y) != "" {
+					out = y
+				}
+			}
+			buf.WriteString(strings.TrimRight(out, "\n"))
 			buf.WriteString("\n")
 		} else {
+			out := rm.ToolOut
+			if mdrend != nil {
+				if y, err := mdrend.Render(out, tuilite.StyleA); err == nil && strings.TrimSpace(y) != "" {
+					out = y
+				}
+			}
 			buf.WriteString("\n")
-			buf.WriteString(rm.ToolOut)
+			buf.WriteString(strings.TrimRight(out, "\n"))
 			buf.WriteString("\n")
 		}
 	}
@@ -226,6 +252,9 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 
 // renderSender builds the role/name header line.
 func (r *Renderer) renderSender(dark bool, role, from, text string) string {
+	if from == "" {
+		from = tuilite.Title(role)
+	}
 	st := r.styles.sender
 	if dark {
 		st = st.Foreground(lipgloss.Color("5"))
@@ -245,7 +274,7 @@ func (r *Renderer) renderSender(dark bool, role, from, text string) string {
 func newStyles() styles {
 	return styles{
 		sender:     lipgloss.NewStyle().Bold(true),
-		thinking:   lipgloss.NewStyle().Italic(true).Foreground(lipgloss.Color("8")),
+		thinking:   lipgloss.NewStyle().Italic(true).Foreground(lipgloss.Color("4")),
 		toolcall:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6")),
 		usage:      lipgloss.NewStyle().Italic(true).Foreground(lipgloss.Color("7")),
 		errorStyle: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("1")),
