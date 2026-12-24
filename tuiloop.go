@@ -74,16 +74,21 @@ func (m *model) viewPage1() tea.View {
 	return v
 }
 
-// Update see [model.View] and [model.Init]
+// Update calls [RealUpdate] which returns typed 'model'
+// see also: [model.View] and [model.Init]
 func (m model) Update(msgIn tea.Msg) (tea.Model, tea.Cmd) {
-	m, cmd := m.RealUpdate(msgIn)
-	if m.nextCmd != nil {
-		cmd = tea.Batch(m.nextCmd, cmd)
+	m, cmd := m.RealUpdate(msgIn) // copies new m
+	if x := m.nextCmd; x != nil {
+		cmd = tea.Batch(x, cmd)
+		m.nextCmd = nil
 	}
 	return m, cmd
 }
 
-func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
+// RealUpdate (pointer method) returns typed 'model'
+//
+// (essentially a compile-time check to prevent returning model pointer)
+func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	m.latestUpdate = msgIn
 	t1 := time.Now()
 	t2 := time.Now() // set below
@@ -98,7 +103,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		slog.Info("ui event", "ev", msgIn, "typ", typ)
 	}
 	if k, ok := msgIn.(tea.KeyPressMsg); ok && k.String() == "ctrl+q" {
-		return m, tea.Quit
+		return *m, tea.Quit
 	}
 	if m.page == 5 {
 		return m.updatePage(msgIn)
@@ -118,17 +123,17 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			if m.textarea.Height() != h1 {
 				m.Size.Dirty = true // faster than resizing in this frame
 			}
-			return m, cmd
+			return *m, cmd
 		}
 	case tea.FocusMsg:
 		slog.Info("focused")
-		return m, nil
+		return *m, nil
 	case tea.BlurMsg:
 		slog.Info("blurred")
-		return m, nil
+		return *m, nil
 	case NewRR:
 		m.rr = string(msg)
-		return m, nil
+		return *m, nil
 	case tea.MouseWheelMsg: // scroll mouse
 		if msg.String() != "wheeldown" {
 			m.Stickybottom = false
@@ -144,7 +149,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.viewport.GotoBottom()
 		}
 		//	slog.Info("mouse", "m", msg.Button, "k", msg.String(), "sticky", m.Stickybottom, "atbot", m.viewport.AtBottom())
-		return m, cmd
+		return *m, cmd
 	case tea.MouseClickMsg: // click to fold/unfold messages
 		return m.toggleFoldAt(msg.X, msg.Y)
 	case struct{}: // re-render full
@@ -165,7 +170,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		return m.UpdateViewport(msg, "")
 	case tea.KeyboardEnhancementsMsg:
 		// skip log
-		return m, nil
+		return *m, nil
 	case tuilite.TickMsg:
 		if !m.textarea.Focused() {
 			m.isblinking = !m.isblinking // for [model.View] to blink things
@@ -179,18 +184,18 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			//		slog.Info("found resize")
 		}
 		m.recentroles = m.convo[m.startAt:].Roles()
-		return m, tea.Batch(m.regenRR, msg.Do)
+		return *m, tea.Batch(m.regenRR, msg.Do)
 	case tea.CursorColorMsg:
 		st := m.textarea.Styles()
 		st.Cursor.Color = msg.Color
 		m.textarea.SetStyles(st)
-		return m, nil
+		return *m, nil
 	case tea.ForegroundColorMsg:
-		return m, nil // TODO: color
+		return *m, nil // TODO: color
 	case tea.BackgroundColorMsg:
 		m.hasDarkBG = msg.IsDark()
 		if m.Size.Width != 0 {
-			rendering.SetMdRend(m.hasDarkBG, m.Size.Width)
+			m.renderer.SetDarkBG(m.hasDarkBG)
 		}
 		slog.Info("background color discovered", "color", msg.String(), "dark", m.hasDarkBG)
 		switch m.hasDarkBG {
@@ -217,7 +222,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		return m.UpdateTextarea(msg)
 	case SystemMessageUpdate:
 		m.mostRecentSystemPrompt = string(msg)
-		return m, nil
+		return *m, nil
 	case CompressedConvo:
 		newconvo := msg.M.WithoutAux() // remove aux too
 		slog.Warn("received a compressed convo", "current_size", len(m.convo), "size", len(newconvo), "top", mllm.ChatMessages(newconvo).Top())
@@ -232,40 +237,42 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		if err != nil {
 			wd = "???"
 		}
-		return m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think, len(m.convo))
+		return *m, newInitMessage(m.ocfg.E, wd, m.ocfg.Think, len(m.convo))
 	case os.Signal:
 		slog.Info("signal received:", "sig", msg)
 		global.cancelGen(fmt.Errorf("received signal: %s", msg.String()))
-		return m, nil
+		return *m, nil
 	case mllm.ChatResponse: // for debug page
 		m.mostRecentResponse = &msg
-		return m, nil
+		return *m, nil
 	case mllm.ChatRequest: // for debug page
 		m.mostRecentRequest = &msg
-		return m, nil
+		return *m, nil
 	case warning:
 		return m.WithTextMessage(string(msg)), nil
 	case string:
 		return m.WithTextMessage(msg), nil
 	case error:
 		if msg == nil {
-			return m, nil
+			return *m, nil
 		}
 		errmsg := msg.Error()
-		if strings.Contains(errmsg, "image") && strings.Contains(errmsg, "not supported") {
+		isImageError := strings.Contains(errmsg, "image") && strings.Contains(errmsg, "not supported")
+		isImageError = isImageError || strings.Contains(errmsg, "multimodal")
+		if isImageError {
 			for i := range m.convo {
 				m.convo[i].Images = nil
 			}
 		}
 		return m.WithError(msg), nil
 	case tea.PasteStartMsg:
-		return m, nil
+		return *m, nil
 	case tea.PasteMsg:
 		if len(msg.Content) > 10000 {
 			return m.WithError(fmt.Errorf("paste too large: %d", len(msg.Content))), nil
 		}
 		m.textarea.InsertString(msg.Content)
-		return m, nil
+		return *m, nil
 	case tea.PasteEndMsg:
 		return m.UpdateTextarea(struct{}{})
 	case uistream.NewAppendMessage: // toolouts, or blank assistant
@@ -286,7 +293,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		at := m.convo.IndexOf(msg.ID)
 		if at < 0 {
 			slog.Error("frag convo", "convo", len(m.convo), "at", at, "want", msg.ID, "top", m.convo.Top().MessageID)
-			return m, nil
+			return *m, nil
 		}
 		if msg.M.Usage != nil {
 			slog.Info("found a usage in ui frag", "u", msg.M.Usage, "was_nil", m.convo[at].Usage != nil)
@@ -311,10 +318,10 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.Size.At = time.Now()
 		}
 		m.Size.Dirty = true
-		return m, nil
+		return *m, nil
 	case tea.MouseMotionMsg:
 		// TODO: wtf
-		return m, nil
+		return *m, nil
 	case tea.KeyPressMsg: // keybinds
 		key := msg.String()
 		switch key {
@@ -364,10 +371,10 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				_ = m.pendingAttachImages
 				m.pendingAttachImageBytes = append(m.pendingAttachImageBytes, []byte(clip))
 				slog.Info("attached image", "size", len(clip))
-				return m, nil
+				return *m, nil
 			}
 			m.textarea.InsertString(clip)
-			return m, nil
+			return *m, nil
 		case "ctrl+c", "esc":
 			isrun := global.isRunning.Load() > 0
 			// cancel gen first
@@ -378,7 +385,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			focused := m.textarea.Focused()
 			m.textarea.Focus()
 			if !isrun && (!focused || hadImages) { // no new message line needed
-				return m, nil
+				return *m, nil
 			}
 			if !isrun {
 				return m.WithTextMessage("There are no activity to cancel. Press Ctrl+Q to quit"), nil
@@ -386,7 +393,7 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			// handle repeated ctrl+c to quit
 			return m.WithTextMessage("Run cancelled. Press Ctrl+Q to quit"), nil
 		case "ctrl+z":
-			return m, tea.Suspend
+			return *m, tea.Suspend
 		case "ctrl+tab":
 			if m.SidebarWidth == 0 {
 				m.SidebarWidth = 20
@@ -394,12 +401,12 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				m.SidebarWidth = 0
 			}
 			m.resizer(false)
-			return m, nil
+			return *m, nil
 
 		case "ctrl+q":
 			global.cancelGen(fmt.Errorf("user pressed ctrl+q to quit the interface"))
 			// fmt.Println(m.textarea.Value()) // if [tea.View.AltScreen] is on
-			return m, tea.Quit
+			return *m, tea.Quit
 		case "shift+enter":
 			m.textarea.InsertRune('\n')
 			return m.UpdateBoth()
@@ -431,11 +438,11 @@ func (m model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				m.textarea.Focus()
 				m.textarea.Placeholder = pl1
 				slog.Info("wasnt focused")
-				return m, nil
+				return *m, nil
 			}
 			val := m.textarea.Value()
 			if strings.TrimSpace(val) == "" {
-				return m, nil
+				return *m, nil
 			}
 			if isCommandWord(val) {
 				m.textarea.Reset()
