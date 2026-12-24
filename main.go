@@ -112,10 +112,10 @@ var global = struct {
 	gdbx gorm.CreateInterface[mllm.ChatMessage] // for [orchard.Config.DB]
 	gdb  *gorm.DB                               // for closer
 
-	lastsent  time.Time     // to buffer before sending to UI
-	SendFunc  func(tea.Msg) // [tea.Program.Send] // BLOCKS, should use go routine
-	cancelGen func(error)   // cancel latest gen, replaced by [startGen]
-	isRunning atomic.Int32
+	lastsent   time.Time     // to buffer before sending to UI
+	SendFunc   func(tea.Msg) // [tea.Program.Send] // BLOCKS, should use go routine
+	cancelGen  func(error)   // cancel latest gen, replaced by [startGen]
+	isRunning  atomic.Int32
 	envFile    string // cmdline flag, may be 'none'
 	Username   string // for orchard.Config
 	plainStart bool   // --plain flag: start with markdown rendering off
