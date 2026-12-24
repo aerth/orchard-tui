@@ -71,7 +71,7 @@ func knownSlashCommand(val string) bool {
 	case "help", "exit", "quit", "stop", "attach", "image", "img", "update", "version",
 		"buildinfo", "approve", "deny", "think", "model", "list", "host", "hide",
 		"debug", "load", "skill", "truncate", "toggle", "compact", "compression",
-		"role", "clear", "list_jobs", "undo", "cd", "write":
+		"role", "clear", "list_jobs", "undo", "cd", "write", "writeall":
 		return true
 	}
 	return false
@@ -420,6 +420,26 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil
 	case "undo":
 		return m.WithTextMessage("undo is not implemented"), nil
+	case "writeall":
+		if len(args) != 2 {
+			m.WithError(fmt.Errorf("usage: /writeall <filename>"))
+			return m.UpdateViewport(nil, "")
+		}
+		name := args[1]
+		if _, err := os.Stat(name); err == nil {
+			m.WithError(fmt.Errorf("%q already exists", name))
+			return m.UpdateViewport(nil, "")
+		}
+		if len(m.convo) == 0 {
+			m.WithError(fmt.Errorf("empty conversation"))
+			return m.UpdateViewport(nil, "")
+		}
+		js := ncode.JSONIndent(m.convo)
+		if err := os.WriteFile(name, js, 0o644); err != nil {
+			m.WithError(err)
+			return m.UpdateViewport(nil, "")
+		}
+		return m.WithTextMessage(fmt.Sprintf("wrote entire conversation (%d messages) as JSON to %q", len(m.convo), name)), nil
 	case "write":
 		if len(args) != 2 {
 			m.WithError(fmt.Errorf("usage: /write <filename>"))
