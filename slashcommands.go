@@ -21,7 +21,6 @@ import (
 	"github.com/aerth/mostly/ncode"
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
-	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/roles"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/bgjobs"
@@ -254,22 +253,31 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		}), nil
 	case "hide":
 		if len(args) != 2 {
-			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", rendering.GetConfig().HideThink, rendering.GetConfig().HideToolCalls, rendering.HideToolOut, rendering.GetConfig().HideUsageStats)), nil
+			cfg := m.renderer.Config()
+			return m.WithTextMessage(fmt.Sprintf("hide think=%v calls=%v toolout=%v usage=%v", cfg.HideThink, cfg.HideToolCalls, cfg.HideToolOut, cfg.HideUsageStats)), nil
 		}
 		switch args[1] {
 		default:
 			return m.WithTextMessage("usage: /hide [think|calls|toolout|usage] to toggle display"), nil
 		case "think":
-			rendering.SetHideThink(!rendering.GetConfig().HideThink)
+			cfg := m.renderer.Config()
+			cfg.HideThink = !cfg.HideThink
+			m.renderer.SetConfig(cfg)
 			m.renderConvo(true, "toggle hide think")
 		case "calls":
-			rendering.SetHideToolCalls(!rendering.GetConfig().HideToolCalls)
+			cfg := m.renderer.Config()
+			cfg.HideToolCalls = !cfg.HideToolCalls
+			m.renderer.SetConfig(cfg)
 			m.renderConvo(true, "toggle hide calls")
 		case "toolout":
-			rendering.HideToolOut = !rendering.HideToolOut
+			cfg := m.renderer.Config()
+			cfg.HideToolOut = !cfg.HideToolOut
+			m.renderer.SetConfig(cfg)
 			m.renderConvo(true, "toggle hide toolout")
 		case "usage":
-			rendering.SetHideUsageStats(!rendering.GetConfig().HideUsageStats)
+			cfg := m.renderer.Config()
+			cfg.HideUsageStats = !cfg.HideUsageStats
+			m.renderer.SetConfig(cfg)
 			m.renderConvo(true, "toggle hide usage")
 		}
 
