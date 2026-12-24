@@ -562,7 +562,9 @@ func (m *model) renderAll() {
 
 func (m *model) renderConvo(full bool, reason string) {
 	full = full || m.latestRenderedIndex < 1
-	slog.Info("rendering", "full", full, "reason", reason)
+	if reason != "ui frag" {
+		slog.Info("rendering", "full", full, "reason", reason)
+	}
 	if full {
 		slog.Info(string(debug.Stack()))
 	}
@@ -760,9 +762,9 @@ func (m *model) gotoPage2() {
 	if m.mostRecentUsage.Usage != nil {
 		mostRecentRequestJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentUsage.Usage.TotalTokens)
 	}
-		rend := renderingv2.NewRenderer(m.hasDarkBG, 80)
-		mostRecentRequestJS = rend.RenderString(mostRecentRequestJS)
-		m.viewport.SetContent(mostRecentRequestJS)
+	rend := renderingv2.NewRenderer(m.hasDarkBG, 80)
+	mostRecentRequestJS = rend.RenderString(mostRecentRequestJS)
+	m.viewport.SetContent(mostRecentRequestJS)
 }
 
 func (m *model) gotoPage3() {
@@ -776,9 +778,9 @@ func (m *model) gotoPage3() {
 		}
 	}
 
-		rend := renderingv2.NewRenderer(m.hasDarkBG, 80)
-		mostRecentResponseJS = rend.RenderString(mostRecentResponseJS)
-		m.viewport.SetContent(mostRecentResponseJS)
+	rend := renderingv2.NewRenderer(m.hasDarkBG, 80)
+	mostRecentResponseJS = rend.RenderString(mostRecentResponseJS)
+	m.viewport.SetContent(mostRecentResponseJS)
 }
 
 func (m *model) gotoPage4() {
