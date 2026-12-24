@@ -10,9 +10,18 @@ import (
 	"charm.land/glamour/v2"
 	"charm.land/glamour/v2/ansi"
 	"charm.land/glamour/v2/styles"
-	"charm.land/lipgloss/v2"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
+
 	"github.com/aerth/mostly/stackerr"
 )
+
+// Title returns a copy of the string s with all Unicode letters that begin
+// words mapped to their title case. It is a replacement for the deprecated
+// strings.Title (see golang.org/x/text/cases).
+func Title(s string) string {
+	return cases.Title(language.Und).String(s)
+}
 
 type MarkdownRenderer struct {
 	TermRenderer *glamour.TermRenderer
@@ -106,12 +115,12 @@ func Styles(hasDarkBG bool) (ansi.StyleConfig, ansi.StyleConfig) {
 	//customStyle.CodeBlock.Margin = new(uint(2))
 	//customStyle.Document.Margin = new(uint(0))
 	//customStyle.DefinitionList.Indent = new(uint(2))
-	customStyle.Document.Prefix = resetcode + "─────────\n"
+
 	Style1, Style2 = customStyle, altStyle
 	return customStyle, altStyle
 }
 
-var resetcode = lipgloss.NewStyle().Background(lipgloss.NoColor{}).Render(" ")
+
 
 func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
 	if width == 0 {
