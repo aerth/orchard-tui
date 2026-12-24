@@ -160,7 +160,7 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 		if strings.HasPrefix(rm.Aux, "Error: ") {
 			buf.WriteString(r.styles.errorStyle.Render("Error:") + " " + strings.TrimPrefix(rm.Aux, "Error: "))
 		} else {
-			buf.WriteString(r.styles.infoStyle.Render("Info:") + " " + rm.Aux)
+			buf.WriteString(r.styles.infoStyle.Render(rm.Aux))
 		}
 		buf.WriteString("\n")
 	}
