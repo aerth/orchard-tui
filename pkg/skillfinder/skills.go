@@ -1,6 +1,7 @@
 package skillfinder
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 type SkillManager struct {
@@ -51,7 +53,7 @@ func LoadSkill(skills ...[2]string) string {
 			slog.Error("loading skill", "err", err, "name", name, "path", path)
 			continue
 		}
-		str.Write(b)
+		str.Write(bytes.TrimRightFunc(b, unicode.IsSpace))
 		str.WriteByte('\n')
 	}
 	return str.String()
