@@ -279,7 +279,7 @@ func toolCallString(rawMessage []json.RawMessage) string {
 			var bashargs struct {
 				Command string `json:"cmdline"`
 			}
-			json.Unmarshal(call.Function.Arguments, &bashargs)
+			_ = json.Unmarshal(call.Function.Arguments, &bashargs)
 			sb.WriteString(bashargs.Command)
 		default:
 			sb.WriteString(string(call.Function.Name))
