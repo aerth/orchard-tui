@@ -17,10 +17,7 @@ type Renderer struct {
 	cfg  Config
 	dark bool
 
-	// mdrend is the active markdown renderer; oldrend holds the previous
-	// one during width/dark-bg transitions.
-	mdrender  *tuilite.MarkdownRenderer
-	oldrender *tuilite.MarkdownRenderer
+	mdrender *tuilite.MarkdownRenderer
 
 	// styles are prebuilt lipgloss styles.
 	styles styles
@@ -28,7 +25,7 @@ type Renderer struct {
 }
 
 type styles struct {
-	sender, thinking, toolcall, usage, errorStyle, warning lipgloss.Style
+	sender, thinking, toolcall, usage, errorStyle, warning, infoStyle lipgloss.Style
 }
 
 // NewRenderer returns a Renderer with DefaultConfig, dark background
@@ -65,6 +62,20 @@ func (r *Renderer) SetDarkBG(dark bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.dark = dark
+}
+
+// ToggleMarkdown switches between markdown rendering and raw text output.
+// When markdown is disabled, mdrender is nil and Render/RenderString return
+// unmodified text.
+func (r *Renderer) ToggleMarkdown() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.mdrender == nil {
+		width := 80
+		r.mdrender = tuilite.NewRenderer(r.dark, width)
+	} else {
+		r.mdrender = nil
+	}
 }
 
 // FoldState exposes fold get/set for the TUI layer to drive toggling.
@@ -124,15 +135,7 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 	cfg := r.cfg
 	dark := r.dark
 	mdrend := r.mdrender
-	//oldrend := r.oldrender
-	fold := r.fold
 	r.mu.Unlock()
-
-	if fold == nil {
-		globalFold.mu.Lock()
-		fold = globalFold.fold // TODO: this is unsed wtf
-		globalFold.mu.Unlock()
-	}
 
 	if rm.Folded {
 		s := rm.FoldedSummary()
@@ -154,7 +157,11 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 	// Aux / error
 	if rm.Aux != "" {
 		buf.WriteString("\n")
-		buf.WriteString(r.styles.errorStyle.Render("Error:") + " " + rm.Aux)
+		if strings.HasPrefix(rm.Aux, "Error: ") {
+			buf.WriteString(r.styles.errorStyle.Render("Error:") + " " + strings.TrimPrefix(rm.Aux, "Error: "))
+		} else {
+			buf.WriteString(r.styles.infoStyle.Render("Info:") + " " + rm.Aux)
+		}
 		buf.WriteString("\n")
 	}
 
@@ -246,12 +253,13 @@ func newStyles() styles {
 		usage:      lipgloss.NewStyle().Italic(true).Foreground(lipgloss.Color("7")),
 		errorStyle: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("1")),
 		warning:    lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("3")),
+		infoStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("7")),
 	}
 }
 
 // RenderString applies markdown styling to a raw string (e.g. JSON blocks
 // for page 2/3), returning the styled string.
-func (r Renderer) RenderString(s string) string {
+func (r *Renderer) RenderString(s string) string {
 	if r.mdrender == nil {
 		return s
 	}
