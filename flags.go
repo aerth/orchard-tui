@@ -11,7 +11,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/orchard"
-	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/builtintools"
 )
@@ -29,7 +28,7 @@ func Flags(dbfile *string, smoketest *bool) {
 	flag.IntVar(&startMode, "mode", startMode, "start mode (0,1)")
 	flag.StringVar(&placeholder, "placeholder", placeholder, "placeholder on new conversation")
 	flag.BoolFunc("plain", "start with rendering off, making it easier to copy to clipboard (as if you pressed shift+tab)", func(s string) error {
-		rendering.ToggleMdRend(false, 0)
+		global.plainStart = true
 		return nil
 	})
 	flag.StringVar(&global.envFile, "e", global.envFile, "use a different env file (or 'none') instead of ~/.config/orchard/env")
