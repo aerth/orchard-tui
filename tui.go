@@ -52,6 +52,9 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		fold:         map[string]bool{},
 		//	Size:         Size{Width: 80, Height: 25},
 	}
+	if global.plainStart {
+		x.renderer.ToggleMarkdown()
+	}
 	x.initialize()
 	var _ tea.Model = x
 	return x
