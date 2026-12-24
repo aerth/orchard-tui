@@ -81,6 +81,7 @@ Orchard TUI supports three kinds of prefixed input, plus a few bare-word command
 | Command | Description |
 | :--- | :--- |
 | `/cd <dir>` | Change the working directory (`~` and `$HOME` expansion supported). Injects an automated message noting the new directory so the model is aware. |
+| `/write <filename>` | Save the latest assistant message to `filename`. Fails if the file already exists. |
 
 > Note: `!cd <dir>` also works — it is treated as `/cd <dir>` rather than run through bash.
 

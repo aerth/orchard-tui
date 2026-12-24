@@ -62,6 +62,21 @@ func (m *model) addPendingImage(name string) {
 	m.WithTextMessage("Attached image for next messagea")
 }
 
+// knownSlashCommand reports whether the leading word of val (after "/")
+// matches a known slash command, e.g. "/write" in "/write /tmp/x.txt".
+func knownSlashCommand(val string) bool {
+	cmd, _ := strings.CutPrefix(val, "/")
+	first, _, _ := strings.Cut(cmd, " ")
+	switch first {
+	case "help", "exit", "quit", "stop", "attach", "image", "img", "update", "version",
+		"buildinfo", "approve", "deny", "think", "model", "list", "host", "hide",
+		"debug", "load", "skill", "truncate", "toggle", "compact", "compression",
+		"role", "clear", "list_jobs", "undo", "cd", "write":
+		return true
+	}
+	return false
+}
+
 func isCommandWord(val string) bool {
 	if len(val) < 2 { // '/'
 		return false
@@ -77,6 +92,10 @@ func isCommandWord(val string) bool {
 		}
 		// "/foo" is a slash command, but "/foo/bar" or "/foo/bar.txt" is
 		// almost always a pasted file path (e.g. /home/user/file.txt).
+		// Exception: known commands like "/write /tmp/x.txt" are still commands.
+		if val[1] != '/' && (strings.ContainsRune(val[1:], '/') && knownSlashCommand(val)) {
+			return true
+		}
 		if val[1] != '/' && !strings.ContainsRune(val[1:], '/') {
 			return true
 		}
@@ -401,6 +420,26 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil
 	case "undo":
 		return m.WithTextMessage("undo is not implemented"), nil
+	case "write":
+		if len(args) != 2 {
+			m.WithError(fmt.Errorf("usage: /write <filename>"))
+			return m.UpdateViewport(nil, "")
+		}
+		name := args[1]
+		if _, err := os.Stat(name); err == nil {
+			m.WithError(fmt.Errorf("%q already exists", name))
+			return m.UpdateViewport(nil, "")
+		}
+		top := m.convo.TopRole("assistant")
+		if top.Role != "assistant" || top.Content == "" {
+			m.WithError(fmt.Errorf("no assistant message found"))
+			return m.UpdateViewport(nil, "")
+		}
+		if err := os.WriteFile(name, []byte(top.Content), 0o644); err != nil {
+			m.WithError(err)
+			return m.UpdateViewport(nil, "")
+		}
+		return m.WithTextMessage(fmt.Sprintf("wrote latest assistant message to %q", name)), nil
 	case "cd":
 		if len(args) != 2 {
 			m.WithError(fmt.Errorf("need directory to cd"))
