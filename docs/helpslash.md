@@ -82,6 +82,7 @@ Orchard TUI supports three kinds of prefixed input, plus a few bare-word command
 | :--- | :--- |
 | `/cd <dir>` | Change the working directory (`~` and `$HOME` expansion supported). Injects an automated message noting the new directory so the model is aware. |
 | `/write <filename>` | Save the latest assistant message to `filename`. Fails if the file already exists. |
+| `/writeall <filename>` | Save the entire conversation (convo slice) as indented JSON to `filename`. Fails if the file already exists or the convo is empty. |
 
 > Note: `!cd <dir>` also works — it is treated as `/cd <dir>` rather than run through bash.
 
