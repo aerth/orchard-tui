@@ -39,7 +39,7 @@ func (m *model) viewPage1() tea.View {
 	//m.viewport.FillHeight = false
 	//slog.Info("viewport", "size", len(viewportView))
 	var v tea.View
-	v.AltScreen = altScreen //!rendering.IsRaw()
+	v.AltScreen = altScreen
 	v.WindowTitle = "Orchard AI"
 	v.MouseMode = tea.MouseModeCellMotion
 	viewportView := m.viewportView
