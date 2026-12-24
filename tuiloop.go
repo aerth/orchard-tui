@@ -16,7 +16,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/aerth/mostly/mllm"
-	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard/pkg/visions"
@@ -411,7 +410,7 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.textarea.InsertRune('\n')
 			return m.UpdateBoth()
 		case "shift+tab":
-			rendering.ToggleMdRend(m.hasDarkBG, m.Size.Width)
+			m.renderer.ToggleMarkdown()
 			m.syncpage()
 			return m.UpdateBoth()
 		case "down", "pgdown", "up", "pgup":
