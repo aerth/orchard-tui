@@ -21,7 +21,6 @@ type Renderer struct {
 
 	// styles are prebuilt lipgloss styles.
 	styles styles
-	fold   FoldState // TODO: use
 }
 
 type styles struct {
