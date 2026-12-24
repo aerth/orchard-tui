@@ -15,10 +15,10 @@ import (
 // "how it should look" (styling, done by Renderer). A message can be
 // folded, in which case only FoldedSummary should be displayed.
 type RenderedMessage struct {
-	ID        string   // unique message id
-	Role      string   // assistant / user / tool / system / ...
-	From      string   // display name / caller
-	CreatedAt string   // formatted timestamp
+	ID        string // unique message id
+	Role      string // assistant / user / tool / system / ...
+	From      string // display name / caller
+	CreatedAt string // formatted timestamp
 
 	// Body
 	Thinking string // reasoning block
