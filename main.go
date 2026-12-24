@@ -116,8 +116,9 @@ var global = struct {
 	SendFunc  func(tea.Msg) // [tea.Program.Send] // BLOCKS, should use go routine
 	cancelGen func(error)   // cancel latest gen, replaced by [startGen]
 	isRunning atomic.Int32
-	envFile   string // cmdline flag, may be 'none'
-	Username  string // for orchard.Config
+	envFile    string // cmdline flag, may be 'none'
+	Username   string // for orchard.Config
+	plainStart bool   // --plain flag: start with markdown rendering off
 	// Config    orchard.Config
 }{
 	cancelGen: func(error) {},
