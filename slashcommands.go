@@ -326,6 +326,10 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.renderConvo(false, "truncate")
 		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
 
+	case "toggle":
+		m.renderer.ToggleMarkdown()
+		m.syncpage()
+		return m.UpdateBoth()
 	case "compact", "compression":
 		// /compression [N] compresses the current conversation now.
 		// N >= 1000 → token threshold (atTok); N < 1000 → message count (atLen).

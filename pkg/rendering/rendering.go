@@ -36,7 +36,7 @@ func Render(s string, style int) (string, error) {
 
 func ToggleMdRend(hasDarkBG bool, widthMaybe int) {
 	if (mdrend == nil) && (oldrend == nil) {
-		slog.Warn("both were nil")
+		slog.Warn("both were nil/non-nil", "nilness", mdrend == nil)
 		mdrend = tuilite.NewRenderer(hasDarkBG, widthMaybe)
 		oldrend = nil
 		return

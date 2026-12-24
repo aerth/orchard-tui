@@ -675,8 +675,13 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	if y >= vpH {
 		return *m, nil
 	}
-	row := y
-	line := m.viewport.YOffset() + row
+	// Mouse click y is in absolute terminal coordinates.
+	// Convert to viewport-relative line index by subtracting the Y offset.
+	line := y - m.viewport.YOffset()
+	// Ensure the click is within the viewport bounds.
+	if line < 0 || line >= vpH {
+		return *m, nil
+	}
 	if line >= m.viewport.TotalLineCount() {
 		return *m, nil
 	}
@@ -752,8 +757,9 @@ func (m *model) gotoPage2() {
 	if m.mostRecentUsage.Usage != nil {
 		mostRecentRequestJS += fmt.Sprintf("\n(%d tokens)\n", *m.mostRecentUsage.Usage.TotalTokens)
 	}
-	mostRecentRequestJS = renderingv2.Renderer{}.RenderString(mostRecentRequestJS)
-	m.viewport.SetContent(mostRecentRequestJS)
+		rend := renderingv2.NewRenderer(m.hasDarkBG, 80)
+		mostRecentRequestJS = rend.RenderString(mostRecentRequestJS)
+		m.viewport.SetContent(mostRecentRequestJS)
 }
 
 func (m *model) gotoPage3() {
@@ -767,8 +773,9 @@ func (m *model) gotoPage3() {
 		}
 	}
 
-	mostRecentResponseJS = renderingv2.Renderer{}.RenderString(mostRecentResponseJS)
-	m.viewport.SetContent(mostRecentResponseJS)
+		rend := renderingv2.NewRenderer(m.hasDarkBG, 80)
+		mostRecentResponseJS = rend.RenderString(mostRecentResponseJS)
+		m.viewport.SetContent(mostRecentResponseJS)
 }
 
 func (m *model) gotoPage4() {
