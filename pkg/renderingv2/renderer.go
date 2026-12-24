@@ -172,9 +172,16 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 		buf.WriteString("\n")
 	}
 
-	// Content
+	// Content (markdown-rendered when enabled; styled header lines above
+	// must NOT be fed back through glamour, they get mangled)
 	if rm.Content != "" {
-		buf.WriteString(rm.Content)
+		out := rm.Content
+		if mdrend != nil {
+			if y, err := mdrend.Render(rm.Content, tuilite.StyleA); err == nil && strings.TrimSpace(y) != "" {
+				out = y
+			}
+		}
+		buf.WriteString(strings.TrimRight(out, "\n"))
 		buf.WriteString("\n")
 	}
 
@@ -213,18 +220,9 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 		buf.WriteString("\n")
 	}
 
-	s := strings.TrimSpace(buf.String())
-	if mdrend == nil {
-		return s
-	}
-	y, err := mdrend.Render(s, tuilite.StyleA)
-	if err != nil {
-		return s
-	}
-	if y == "" {
-		return "(became empty)"
-	}
-	return y
+	// Content was already markdown-rendered above; return the assembled
+	// string as-is (re-running glamour over it would double-render).
+	return strings.TrimSpace(buf.String())
 }
 
 // renderSender builds the role/name header line.
