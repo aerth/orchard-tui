@@ -1,16 +1,38 @@
 # ⌨️ Keybinds & Shortcuts
 
-Navigation and editing shortcuts for the Orchard TUI, derived from the main event loop in [`tuiloop.go`](../tuiloop.go) (`model.RealUpdate`, `model.Update`, `model.viewPage1`).
+Navigation and editing shortcuts for the Orchard TUI, derived from the main event loop in [`tuiloop.go`](../tuiloop.go) (`model.Update`, `model.RealUpdate`, `model.View`).
 
-Most shortcuts are handled globally. Plain typing and `backspace` always go straight to the input textarea. The window title is set to **"Orchard AI"** and mouse cell-motion tracking is enabled.
+Most shortcuts are handled globally. Plain typing and `backspace` always go straight to the input textarea. The window title is set to **"Orchard AI"**, the alt screen is used when enabled, and mouse cell-motion tracking is on.
 
-> **Exception:** on page 5 (the debug page), every key event except `ctrl+q` is routed to that page's own handler (`m.updatePage`), so the shortcuts below do not apply there.
+> **Debug page exception:** on page 5, every event except `ctrl+q` is routed to that page's own handler (`m.updatePage`), so the shortcuts below do not apply there. `ctrl+q` is checked *before* page routing, so it quits from any page.
+
+## Cheat Sheet
+
+| Key | Action |
+| :-- | :-- |
+| `ctrl+q` | Quit (cancels in-flight generation) |
+| `ctrl+z` | Suspend the TUI |
+| `ctrl+1` … `ctrl+5` | Jump to page N (`ctrl+1` returns to chat) |
+| `ctrl+right` / `ctrl+left` | Next / previous page |
+| `enter` | Focus textarea, or send message |
+| `shift+enter` | Insert newline |
+| `ctrl+v` | Paste clipboard (images become attachments) |
+| `ctrl+x` | Clear the input |
+| `ctrl+c` / `esc` | Cancel generation |
+| `ctrl+tab` | Toggle sidebar |
+| `shift+tab` | Toggle markdown rendering |
+| `up` / `pgup` | Scroll up |
+| `down` / `pgdown` | Scroll down |
+| `end` | Jump to bottom, follow streaming |
+| `home` | Cursor to line start, or viewport to top |
+| Mouse wheel | Scroll (sticky-bottom aware) |
+| Mouse click | Fold/unfold message |
 
 ## 🚪 Quit & Suspend
 
 | Key | Action |
 | :-- | :-- |
-| `ctrl+q` | Quit. Cancels any in-flight generation and exits the TUI. Checked first, before page routing, so it works from any page. |
+| `ctrl+q` | Quit the TUI. Cancels any in-flight generation and exits. Handled before page routing, so it works on every page, including the debug page. |
 | `ctrl+z` | Suspend the TUI (send it to the background; resume with `fg`). |
 
 ## 📄 Page Navigation
@@ -30,9 +52,9 @@ Pages are switched via `syncpage()`. Chat pages (`0` and `1`) render the convers
 | *(any printable key / `backspace`)* | Typed into the input textarea. A textarea height change flags a re-layout for the next frame. |
 | `enter` | Focus the textarea if unfocused; otherwise send the message (see below). |
 | `shift+enter` | Insert a newline into the textarea instead of sending. |
-| `ctrl+v` | Paste from the system clipboard. Content is sniffed: images (`image/*`) become pending image attachments; text is inserted into the input. |
+| `ctrl+v` | Paste from the system clipboard. Content is sniffed with `http.DetectContentType`: images (`image/*`) become pending image attachments; text is inserted into the input. |
 | `ctrl+x` | Clear (reset) the input textarea. |
-| *(bracketed paste)* | `ctrl+v`-style paste events are inserted into the input. Pastes over **10,000 characters** are rejected with an error. |
+| *(bracketed paste)* | Paste events are inserted into the input. Pastes over **10,000 characters** are rejected with a *"paste too large"* error. |
 
 ### Sending a message (`enter`)
 
@@ -45,7 +67,7 @@ Pages are switched via `syncpage()`. Chat pages (`0` and `1`) render the convers
 
 | Key | Action |
 | :-- | :-- |
-| `ctrl+c` / `esc` | Cancel the in-flight generation and drop pending image attachments. If nothing was running (or the textarea was already focused with no attachments), a hint line is shown instead: *"There are no activity to cancel. Press Ctrl+Q to quit"* / *"Run cancelled. Press Ctrl+Q to quit"*. |
+| `ctrl+c` / `esc` | Cancel the in-flight generation and drop pending image attachments, then refocus the textarea. If nothing was running (or the textarea was already focused with no attachments), nothing is shown; otherwise a hint line appears: *"There are no activity to cancel. Press Ctrl+Q to quit"* or *"Run cancelled. Press Ctrl+Q to quit"*. |
 
 ## 🖱️ Mouse
 
@@ -55,7 +77,7 @@ Works on all pages except page 5 (debug).
 | :-- | :-- |
 | Wheel up | Scroll the viewport up; disables sticky-bottom. |
 | Wheel down | Scroll down; sticky-bottom re-enables once you reach the bottom. |
-| Click | Fold/unfold the message at the click position. |
+| Click | Fold/unfold the message at the click position (`toggleFoldAt`). |
 | Motion | Ignored. |
 
 ## 🖱️ Scrolling & Viewport
@@ -72,30 +94,15 @@ Works on all pages except page 5 (debug).
 | Key | Action |
 | :-- | :-- |
 | `ctrl+tab` | Toggle the sidebar (width `20` ↔ `0`), then re-layout. |
-| `shift+tab` | Toggle markdown rendering on/off. |
+| `shift+tab` | Toggle markdown rendering on/off (`renderer.ToggleMarkdown`). |
 
 ---
 
 ## Notes
 
 - **Sticky-bottom**: after `end`, or wheel-scrolling back down to the bottom, the view auto-follows new streaming output. Scrolling up (wheel, `up`, `pgup`, `home`) detaches it.
-- **Theme awareness**: terminal background color reporting (`tea.BackgroundColorMsg`) drives dark/light textarea styling and the renderer's dark-mode flag automatically.
-- **Focus handling**: focus/blur events are tracked; when a generation ends, focus returns to the textarea.
-- **OS signals**: e.g. `SIGTERM`/`SIGINT` delivered to the process cancel the running generation, same as `ctrl+c`.
-- **Cursor blinking**: handled per tick and per textarea blink message; the blink indicator stops once streaming completes.
+- **Theme awareness**: terminal background color reporting (`tea.BackgroundColorMsg`) drives dark/light textarea styling and the renderer's dark-mode flag automatically; focus returns to the textarea when a generation ends.
+- **OS signals**: `SIGINT`/`SIGTERM`/`SIGHUP` delivered to the process cancel the running generation, same as `ctrl+c`. Rapid repeated interrupts force-shut the program down.
+- **Cursor blinking**: toggled per tick while the textarea is unfocused; the blink indicator stops once a stream fragment reports `Done`.
 
-### Quick reference
-
-| Goal | Keys |
-| :-- | :-- |
-| Send message | `enter` |
-| Newline in input | `shift+enter` |
-| Cancel generation | `ctrl+c` or `esc` |
-| Quit | `ctrl+q` |
-| Suspend | `ctrl+z` |
-| Paste / attach image | `ctrl+v` |
-| Clear input | `ctrl+x` |
-| Toggle sidebar | `ctrl+tab` |
-| Toggle markdown rendering | `shift+tab` |
-| Follow output | `end` |
-| Jump between pages | `ctrl+1` … `ctrl+5`, `ctrl+left`, `ctrl+right` |
+*Source: every key branch in `model.RealUpdate` in [`tuiloop.go`](../tuiloop.go).*

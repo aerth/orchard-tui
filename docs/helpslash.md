@@ -16,6 +16,36 @@ Bare words work without a prefix for: `cd`, `help`, `exit`, `quit`, `stop`.
 > - Multi-line (pasted) input is never treated as a command.
 > - Paths like `/foo/bar.txt` are treated as paths, not commands — unless the leading word is a known command (e.g. `/write /tmp/x.txt`).
 
+## Quick Reference
+
+| Command | Aliases | Purpose |
+| :--- | :--- | :--- |
+| `/help [flags\|slash\|keybinds\|all]` | — | Help (see [Session & Help](#session--help)) |
+| `/stop` | — | Cancel current generation |
+| `/exit` | `/quit` | Quit the TUI |
+| `/clear` | — | Wipe conversation + delete stored thread |
+| `/version` `/buildinfo` | — | Build/version info |
+| `/update` | — | Self-update in background |
+| `/model [name]` | — | Show or set the model |
+| `/host [url]` | — | Show or set the API host |
+| `/role [name]` | — | Show or switch role |
+| `/think [true\|false]` | — | Show or set think mode |
+| `/debug` | — | Cycle debug level (0→1→2→0) |
+| `/hide [think\|calls\|toolout\|usage]` | — | Toggle display of message parts |
+| `/skill [name]` | — | Load/unload skills |
+| `/load <file>` | — | Append file to prompt suffix |
+| `/truncate [N]` | — | Keep only last N messages |
+| `/compact [N]` | `/compression [N]` | Compress conversation now |
+| `/toggle` | — | Toggle markdown rendering |
+| `/attach <path>` | `/image`, `/img` | Attach image to next message |
+| `/list [models\|roles\|jobs\|tools]` | — | List resources |
+| `/list_jobs` | — | List background jobs (plain) |
+| `/approve <uuid>` `/deny <uuid>` | — | Resolve pending approval requests |
+| `/cd <dir>` | — | Change working directory |
+| `/write <filename>` | — | Save latest assistant message |
+| `/writeall <filename>` | — | Save whole conversation as JSON |
+| `/undo` | — | *(not implemented)* |
+
 ## Session & Help
 
 | Command | Description |
@@ -41,8 +71,8 @@ Bare words work without a prefix for: `cd`, `help`, `exit`, `quit`, `stop`.
 
 | Command | Description |
 | :--- | :--- |
-| `/truncate [N]` | Keep only the last N messages (default: 10). Strips auxiliary messages and cancels in-flight generation first. |
-| `/compact [N]` | Compress the conversation now (alias: `/compression`). No args uses sensible defaults. `N < 1000` sets a message-count threshold; `N >= 1000` sets a token-count threshold. Wait for compression before sending a new message. |
+| `/truncate [N]` | Keep only the last N messages (default: 10). Strips auxiliary messages and cancels in-flight generation first. Reports how many messages were kept. |
+| `/compact [N]`, `/compression [N]` | Compress the conversation now. No args uses sensible defaults. `N < 1000` sets a message-count threshold; `N >= 1000` sets a token-count threshold. Wait for compression to finish before sending a new message. |
 | `/toggle` | Toggle markdown rendering and re-sync the viewport. |
 | `/undo` | Not implemented yet. |
 
@@ -51,25 +81,25 @@ Bare words work without a prefix for: `cd`, `help`, `exit`, `quit`, `stop`.
 | Command | Description |
 | :--- | :--- |
 | `/model [name]` | Show the current model, or set it. |
-| `/host [url]` | Show the current API host, or set it. **Changing the host resets headers** — re-apply keys (e.g. via `/key` or `/envfile`) if needed. |
+| `/host [url]` | Show the current API host, or set it. **Changing the host resets headers** — re-apply keys if needed. |
 | `/role [name]` | Show the current role, or switch to one (validated against available roles). |
-| `/think [true\|false]` | Show the current think setting, or set it. |
+| `/think [value]` | Show the current think setting, or set it (`true`/`false` are parsed as booleans). |
 | `/debug` | Cycle the debug level: 0 → 1 → 2 → 0. |
-| `/hide [what]` | Show current state, or toggle hiding of `think`, `calls`, `toolout`, or `usage`. |
-| `/skill [name]` | Add a skill. `/skill -<name>` removes one; `/skill -all` removes all. No argument lists loaded skills. |
+| `/hide [what]` | Show current hide-state, or toggle hiding of `think`, `calls`, `toolout`, or `usage` (conversation re-renders after each toggle). |
+| `/skill [name]` | Add a skill. `/skill -<name>` removes one; `/skill -all` removes all. No argument lists currently loaded skills. |
 | `/load <file>` | Append a file's contents (`~` expansion supported) to the prompt suffix. |
 
 ## Attachments
 
 | Command | Description |
 | :--- | :--- |
-| `/attach <path>` | Attach an image to the next message (aliases: `/image`, `/img`). Errors if the file doesn't exist. |
+| `/attach <path>`, `/image <path>`, `/img <path>` | Attach an image to the next message. Errors if the file doesn't exist. |
 
 ## Listing, Jobs & Approvals
 
 | Command | Description |
 | :--- | :--- |
-| `/list tools` | List available tools. |
+| `/list tools` | List available tool names. |
 | `/list models` | List models (JSON-formatted `/v1/models` response). |
 | `/list roles` | List roles (JSON-formatted). |
 | `/list jobs` | List background jobs (JSON-formatted). |
@@ -77,14 +107,14 @@ Bare words work without a prefix for: `cd`, `help`, `exit`, `quit`, `stop`.
 | `/approve <uuid>` | Approve a pending request by ID. |
 | `/deny <uuid>` | Deny a pending request by ID. |
 
-> `/list` with no subcommand shows usage: `/list [models|roles|jobs|tools]`.
+> `/list` with no subcommand shows usage: `/list [models|roles|jobs|tools]`. Approve/deny require a valid UUID and fail with "was not a known pending request" if the ID isn't pending.
 
 ## Filesystem
 
 | Command | Description |
 | :--- | :--- |
-| `/cd <dir>` | Change the working directory (`~` and `$HOME` expansion supported). Injects an automated message noting the new directory so the model is aware. |
-| `/write <filename>` | Save the latest assistant message to `filename`. Fails if the file already exists or no assistant message exists. |
+| `/cd <dir>` | Change the working directory (`~` and `$HOME` expansion supported). Injects an automated system message noting the new directory so the model is aware. |
+| `/write <filename>` | Save the latest assistant message to `filename`. Fails if the file already exists, the conversation has no assistant message, or the filename is missing. |
 | `/writeall <filename>` | Save the entire conversation as indented JSON to `filename`. Fails if the file already exists or the conversation is empty. |
 
 > **Note:** `!cd <dir>` also works — it's special-cased to behave like `/cd <dir>` rather than running through bash.
