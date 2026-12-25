@@ -28,7 +28,9 @@ genhelpslash:
 	bash ./contrib/regenerate_docs.bash slash
 genhelpkeybinds:
 	bash ./contrib/regenerate_docs.bash keybinds
-genhelp: gen genhelpslash genhelpflags genhelpkeybinds
+fixupdocs:
+	orchard-io --with-bash <contrib/fixup_docs.md
+genhelp: gen genhelpslash genhelpflags genhelpkeybinds fixupdocs
 
 docker:
 	bash ./contrib/build_docker.bash
