@@ -260,6 +260,10 @@ func main() {
 
 	flag.Parse()
 
+	if orchardenv.IsReadOnly() {
+		orchard.AllTools = nil // bash is not read-only
+	}
+
 	// subcommands
 	switch flag.Arg(0) {
 	case "version":
