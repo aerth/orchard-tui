@@ -23,7 +23,7 @@ for file in "${supported_files[@]}"; do
 	fi
 	echo "Generating help for $file" 1>&2
 	echo Prompt: "${prompts[$file]}" 1>&2
-	ORCHARD_TOOLS=../otools orchard-io --tool read_file_v2 <<<"${prompts[$file]}" | tee -a /dev/tty >"docs/help${file}.md.tmp" || exit 1
+	ORCHARD_TOOLS=../otools orchard-io --tool read_file_v2,edit_replace <<<"${prompts[$file]}" | tee -a /dev/tty >"docs/help${file}.md.tmp" || exit 1
 	grep Error: "docs/help${file}.md.tmp" && exit 1
 	mv "docs/help${file}.md.tmp" "docs/help${file}.md" || exit 2
 done

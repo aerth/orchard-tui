@@ -1,31 +1,32 @@
-Here's the new version of `docs/helpslash.md`, derived strictly from what `slashcommands.go` actually implements:
-
-```markdown
 # Slash Commands
 
-Orchard TUI supports three kinds of prefixed input, plus a few bare-word commands.
+Orchard TUI accepts prefixed commands plus a few bare-word commands. Type `/help` for a quick summary, or `/help all` to also see flags and keybinds.
 
 ## Input Modes
 
 | Prefix | Behavior |
 | :--- | :--- |
 | `/command [args]` | Built-in slash command (this page). |
-| `!command [args]` | Run a **Bash** shell command (`bash -c`). Output is reported as a message in a fenced code block, including the exit code. Interruptible via Ctrl+C / SIGTERM / SIGHUP. |
-| `:command [args]` | Vim-style command. Supported: `:q`, `:quit`, `:x` (quit the TUI). |
+| `!command [args]` | Run a Bash command (`bash -c`). Output is reported in-chat as a fenced code block with the exit code. Interruptible via Ctrl+C, SIGTERM, or SIGHUP. |
+| `:command` | Vim-style command. Supported: `:q`, `:quit`, `:x` — quit the TUI. |
 
-> **Notes on detection:** Multi-line pasted text is never treated as a command, and paths like `/foo/bar.txt` are recognized as paths, not commands. Bare words also work without a prefix: `cd`, `help`, `exit`, `quit`, `stop`.
+Bare words work without a prefix for: `cd`, `help`, `exit`, `quit`, `stop`.
+
+> **Detection notes:**
+> - Multi-line (pasted) input is never treated as a command.
+> - Paths like `/foo/bar.txt` are treated as paths, not commands — unless the leading word is a known command (e.g. `/write /tmp/x.txt`).
 
 ## Session & Help
 
 | Command | Description |
 | :--- | :--- |
-| `/help` | Show basic help. |
-| `/help flags` | Show flags help. |
-| `/help slash` | Show this slash-commands help. |
-| `/help keybinds` | Show keybind help. |
-| `/help all` | Show flags + slash + keybind help. |
-| `/stop` | Cancel current generation (same as Ctrl+C). |
-| `/clear` | Wipe the conversation, delete stored thread messages, and re-initialize. |
+| `/help` | Basic help. |
+| `/help flags` | Flags help. |
+| `/help slash` | Slash-commands help (this page). |
+| `/help keybinds` | Keybind help. |
+| `/help all` | Flags + slash + keybinds combined. |
+| `/stop` | Cancel the current generation (same as Ctrl+C). |
+| `/clear` | Wipe the conversation, delete stored thread messages from the database, and re-initialize. |
 | `/exit`, `/quit` | Quit the TUI. |
 
 ## Info & Updates
@@ -40,51 +41,53 @@ Orchard TUI supports three kinds of prefixed input, plus a few bare-word command
 
 | Command | Description |
 | :--- | :--- |
-| `/truncate [N]` | Cut the conversation to the last N messages (default: 10). Cancels generation first. |
-| `/compact [N]` | Compress the conversation now (alias: `/compression`). No args uses defaults. `N < 1000` sets a message-count threshold; `N >= 1000` sets a token-count threshold. Wait for compression before sending a new message. |
+| `/truncate [N]` | Keep only the last N messages (default: 10). Strips auxiliary messages and cancels in-flight generation first. |
+| `/compact [N]` | Compress the conversation now (alias: `/compression`). No args uses sensible defaults. `N < 1000` sets a message-count threshold; `N >= 1000` sets a token-count threshold. Wait for compression before sending a new message. |
+| `/toggle` | Toggle markdown rendering and re-sync the viewport. |
 | `/undo` | Not implemented yet. |
 
 ## Configuration
 
 | Command | Description |
 | :--- | :--- |
-| `/model [name]` | Show current model, or set it (via reconfig). |
-| `/host [url]` | Show current API host, or set it. **Changing the host resets headers** — re-apply keys via `/key` or `/envfile`. |
+| `/model [name]` | Show the current model, or set it. |
+| `/host [url]` | Show the current API host, or set it. **Changing the host resets headers** — re-apply keys (e.g. via `/key` or `/envfile`) if needed. |
 | `/role [name]` | Show the current role, or switch to one (validated against available roles). |
-| `/think [true\|false]` | Show or set "think" mode. |
-| `/debug` | Cycle the debug level through 0 → 1 → 2. |
+| `/think [true\|false]` | Show the current think setting, or set it. |
+| `/debug` | Cycle the debug level: 0 → 1 → 2 → 0. |
 | `/hide [what]` | Show current state, or toggle hiding of `think`, `calls`, `toolout`, or `usage`. |
-| `/skill <name>` | Add a skill to the active set. |
-| `/skill -<name>` | Remove a skill (`/skill -all` removes all). |
-| `/load <file>` | Append a file's contents (with `~` expansion) to the prompt suffix. |
+| `/skill [name]` | Add a skill. `/skill -<name>` removes one; `/skill -all` removes all. No argument lists loaded skills. |
+| `/load <file>` | Append a file's contents (`~` expansion supported) to the prompt suffix. |
 
 ## Attachments
 
 | Command | Description |
 | :--- | :--- |
-| `/attach <path>` | Attach an image to the next message. Aliases: `/image`, `/img`. |
+| `/attach <path>` | Attach an image to the next message (aliases: `/image`, `/img`). Errors if the file doesn't exist. |
 
-## Background Jobs & Approvals
+## Listing, Jobs & Approvals
 
 | Command | Description |
 | :--- | :--- |
 | `/list tools` | List available tools. |
-| `/list models` | List models (from `/v1/models` response, JSON-formatted). |
-| `/list roles` | List roles. |
-| `/list jobs` | List background jobs. |
-| `/list_jobs` | List background jobs (same info, plain format). |
+| `/list models` | List models (JSON-formatted `/v1/models` response). |
+| `/list roles` | List roles (JSON-formatted). |
+| `/list jobs` | List background jobs (JSON-formatted). |
+| `/list_jobs` | List background jobs (plain format). |
 | `/approve <uuid>` | Approve a pending request by ID. |
 | `/deny <uuid>` | Deny a pending request by ID. |
+
+> `/list` with no subcommand shows usage: `/list [models|roles|jobs|tools]`.
 
 ## Filesystem
 
 | Command | Description |
 | :--- | :--- |
 | `/cd <dir>` | Change the working directory (`~` and `$HOME` expansion supported). Injects an automated message noting the new directory so the model is aware. |
-| `/write <filename>` | Save the latest assistant message to `filename`. Fails if the file already exists. |
-| `/writeall <filename>` | Save the entire conversation (convo slice) as indented JSON to `filename`. Fails if the file already exists or the convo is empty. |
+| `/write <filename>` | Save the latest assistant message to `filename`. Fails if the file already exists or no assistant message exists. |
+| `/writeall <filename>` | Save the entire conversation as indented JSON to `filename`. Fails if the file already exists or the conversation is empty. |
 
-> Note: `!cd <dir>` also works — it is treated as `/cd <dir>` rather than run through bash.
+> **Note:** `!cd <dir>` also works — it's special-cased to behave like `/cd <dir>` rather than running through bash.
 
 ## Examples
 
@@ -101,6 +104,3 @@ Orchard TUI supports three kinds of prefixed input, plus a few bare-word command
 !ls -la
 :q
 ```
-```
-
-Key corrections vs. the old doc: `/compress` and `/shrink` aren't real commands (the code implements `compact` and `compression` only), `/truncate` was missing entirely, and the old `!cd` example was misleading (the code special-cases it to behave like `/cd`).
