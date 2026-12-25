@@ -565,7 +565,7 @@ func (m *model) renderConvo(full bool, reason string) {
 	if reason != "ui frag" {
 		slog.Info("rendering", "full", full, "reason", reason)
 	}
-	if full {
+	if full && isdebugging {
 		slog.Info(string(debug.Stack()))
 	}
 	defer m.mkview()
