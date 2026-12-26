@@ -47,7 +47,7 @@ func hookitup(e *orchard.Config, pending *uistream.PendingStreamTUI) {
 			return fmt.Errorf("tool never existed")
 		}
 		if slices.Contains(approvals.needsApprovals, name) {
-			req := createRequest("Tool run: " + name)
+			req := createApprovalRequest("Tool run: " + name)
 			go global.SendFunc(fmt.Sprintf("You must `/approve` or `/deny` the request to run %q tool:\n%s", name, req.UUID))
 		waiting:
 			for !isResolved(req.UUID) {

@@ -24,8 +24,8 @@ type ApprovalRequest struct {
 	Reason string
 }
 
-// createRequest creates a new approval request
-func createRequest(reason string) ApprovalRequest {
+// createApprovalRequest creates a new approval request
+func createApprovalRequest(reason string) ApprovalRequest {
 	x := ApprovalRequest{UUID: uuid.New(), Reason: reason}
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
