@@ -4,62 +4,54 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 )
 
-// editorCmd is the tea.Cmd returned by the /editor slash command. It blocks
-// on the spawned $EDITOR process; when it exits, the temp file contents are
-// read back and the caller decides how to place them in the textarea.
-func editorCmd(m *model, editor string) tea.Cmd {
-	return func() tea.Msg {
-		// Seed the temp file with the current textarea draft so the user
-		// edits what they already typed instead of starting empty.
-		draft := m.textarea.Value()
-		f, err := os.CreateTemp("", "orchard-editor-*.md")
-		if err != nil {
-			return m.WithError(err)
-		}
-		name := f.Name()
-		if _, err := f.WriteString(draft); err != nil {
-			_ = f.Close()
-			_ = os.Remove(name)
-			return m.WithError(err)
-		}
-		if err := f.Close(); err != nil {
-			_ = os.Remove(name)
-			return m.WithError(err)
-		}
-		cmd := exec.Command(editor, name)
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		runErr := cmd.Run()
-		contents, readErr := os.ReadFile(name)
-		_ = os.Remove(name)
-		if runErr != nil {
-			return m.WithError(fmt.Errorf("%s exited: %w", editor, runErr))
-		}
-		if readErr != nil {
-			return m.WithError(readErr)
-		}
-		return editorMsg(strings.TrimSuffix(string(contents), "\n"))
-	}
-}
-
 // editorMsg is delivered when $EDITOR exits; [model.Update] places its
 // contents into the textarea.
 type editorMsg string
 
+// editorFinishedMsg carries the editor result or error.
+type editorFinishedMsg struct {
+	contents string
+	err      error
+}
+
 func (m *model) UpdateEditor() (model, tea.Cmd) {
 	editor := os.Getenv("EDITOR")
 	if editor == "" {
-		if h, err := os.UserHomeDir(); err == nil {
-			editor = filepath.Join(h, ".config", "orchard-tui", "editor.txt")
+		editor = "vi"
+	}
+	// Seed the temp file with the current draft.
+	draft := m.textarea.Value()
+	f, err := os.CreateTemp("", "orchard-editor-*.md")
+	if err != nil {
+		return m.WithError(err), nil
+	}
+	name := f.Name()
+	if _, err := f.WriteString(draft); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return m.WithError(err), nil
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(name)
+		return m.WithError(err), nil
+	}
+	cmd := exec.Command(editor, name)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	// Use tea.ExecProcess to suspend TUI, run editor, then resume.
+	return *m, tea.ExecProcess(cmd, func(err error) tea.Msg {
+		contents, readErr := os.ReadFile(name)
+		_ = os.Remove(name)
+		if err != nil {
+			return editorFinishedMsg{err: fmt.Errorf("%s exited: %w", editor, err)}
 		}
-	}
-	if editor == "" {
-		return m.WithError(fmt.Errorf("$EDITOR is not set")), nil
-	}
-	return *m, editorCmd(m, editor)
+		if readErr != nil {
+			return editorFinishedMsg{err: readErr}
+		}
+		return editorFinishedMsg{contents: strings.TrimSuffix(string(contents), "\n")}
+	})
 }

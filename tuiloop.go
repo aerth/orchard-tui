@@ -254,6 +254,13 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		m.textarea.SetValue(string(msg))
 		nm, c := m.UpdateBoth()
 		return nm, c
+	case editorFinishedMsg:
+		if msg.err != nil {
+			return m.WithError(msg.err), nil
+		}
+		m.textarea.SetValue(msg.contents)
+		nm, c := m.UpdateBoth()
+		return nm, c
 	case string:
 		return m.WithTextMessage(msg), nil
 	case error:
