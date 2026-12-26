@@ -686,11 +686,9 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	// Mouse click y is in absolute terminal coordinates.
 	// Convert to viewport-relative line index by subtracting the Y offset.
 	line := y - m.viewport.YOffset()
-	// Ensure the click is within the viewport bounds.
+	// Ensure the click is within the visible viewport area (Height is the
+	// rendered/visible line count in bubbles v2).
 	if line < 0 || line >= vpH {
-		return *m, nil
-	}
-	if line >= m.viewport.TotalLineCount() {
 		return *m, nil
 	}
 	_ = x // fold applies to whole message regardless of column
@@ -711,11 +709,14 @@ func (m *model) convoIndexAtLine(line int) int {
 	if line < 0 || len(m.lineMap) == 0 {
 		return -1
 	}
-	if line >= len(m.lineMap) {
+	// line is screen-relative (0 = first visible line); add the viewport's
+	// YOffset to get the absolute document line before indexing lineMap.
+	abs := line + m.viewport.YOffset()
+	if abs >= len(m.lineMap) {
 		// click beyond last mapped line maps to last message
 		return len(m.lineMap) - 1
 	}
-	return m.lineMap[line]
+	return m.lineMap[abs]
 }
 
 // gotoPage1 full re-render
