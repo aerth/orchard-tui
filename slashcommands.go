@@ -288,6 +288,23 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		}
 
 		return *m, nil
+	case "foldall":
+		// fold every non-aux message
+		for _, cm := range m.convo {
+			if cm.Aux == nil {
+				m.fold[cm.MessageID.String()] = true
+			}
+		}
+		m.renderConvo(true, "foldall")
+		return *m, nil
+	case "unfoldall":
+		for _, cm := range m.convo {
+			if cm.Aux == nil {
+				m.fold[cm.MessageID.String()] = false
+			}
+		}
+		m.renderConvo(true, "unfoldall")
+		return *m, nil
 	case "debug":
 		n := m.ocfg.E.Options.Debug
 		m.ocfg.E.Options.Debug = (n + 1) % 3

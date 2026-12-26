@@ -42,6 +42,8 @@ Type any of the following commands into the chat input, prefixed with `/`, to co
 | Command | Description |
 |---------|-------------|
 | `/hide [think\|calls\|toolout\|usage]` | Toggle hiding of think blocks, tool calls, tool output, or usage stats. With no argument, shows current hide settings. |
+| `/foldall` | Fold (minimize) every message in the conversation. |
+| `/unfoldall` | Unfold (expand) every folded message. |
 
 ## Jobs & Approvals
 
