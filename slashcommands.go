@@ -315,8 +315,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 				m.ocfg.SkillNames = append(m.ocfg.SkillNames, args[1])
 			}
 		}
-		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name", m.ocfg.SkillNames)), nil
-		// TODO
+		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name)", m.ocfg.SkillNames)), nil
 	case "truncate":
 		n := 10
 		if len(args) == 2 {
