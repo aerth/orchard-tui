@@ -147,6 +147,7 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 
 	rm.Thinking = cm.Reasoning
 	rm.Content = cm.Content
+	rm.Usage = cm.SummaryString()
 
 	for _, v := range cm.ToolCalls {
 		tc := ToolCall{Arguments: string(v)}
