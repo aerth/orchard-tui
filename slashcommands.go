@@ -62,20 +62,7 @@ func (m *model) addPendingImage(name string) {
 	m.WithTextMessage("Attached image for next messagea")
 }
 
-// knownSlashCommand reports whether the leading word of val (after "/")
-// matches a known slash command, e.g. "/write" in "/write /tmp/x.txt".
-func knownSlashCommand(val string) bool {
-	cmd, _ := strings.CutPrefix(val, "/")
-	first, _, _ := strings.Cut(cmd, " ")
-	switch first {
-	case "help", "exit", "quit", "attach", "image", "img", "update", "version",
-		"buildinfo", "approve", "deny", "think", "model", "list", "host", "hide",
-		"debug", "load", "skill", "truncate", "toggle", "compact", "compression",
-		"role", "clear", "list_jobs", "undo", "cd", "write", "writeall":
-		return true
-	}
-	return false
-}
+// knownSlashCommand see slashcommands_list.go
 
 func isCommandWord(val string) bool {
 	if len(val) < 2 { // '/'
