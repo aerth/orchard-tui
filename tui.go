@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"maps"
 	"os"
@@ -459,6 +460,13 @@ type model struct {
 	lineMap             []int
 	yOffsetVisual       int // tracks visual (soft-wrapped) Y offset for fold clicks
 	latestRenderedIndex int
+	// renderCache caches rendered message strings keyed by message ID.
+	// A key includes a hash of the message content, fold state, and config
+	// so cache entries invalidate automatically when anything changes.
+	renderCache map[string]string
+	// renderCacheKeys stores the keys used for each message index,
+	// enabling cache invalidation when messages change.
+	renderCacheKeys []string
 
 	startAt int // for keeping old messages visible in ui but not using in requests
 
@@ -560,11 +568,71 @@ func RemoveEmpty(v mllm.ChatMessage) bool {
 //}
 
 func (m *model) renderAll() {
+	if m.renderCache == nil {
+		m.renderCache = make(map[string]string)
+		m.renderCacheKeys = make([]string, len(m.convo))
+	}
+	// Rebuild cache keys if conversation length changed
+	if len(m.renderCacheKeys) != len(m.convo) {
+		m.renderCacheKeys = make([]string, len(m.convo))
+		m.renderCache = make(map[string]string)
+	}
+	cfg := m.renderer.Config()
 	for i := range m.convo {
 		rm := renderingv2.Convert(m.convo[i])
 		rm.Folded = m.fold[m.convo[i].MessageID.String()]
+		// Build cache key from message content hash + fold state + config
+		key := m.messageCacheKey(rm, cfg)
+		// Check cache
+		if cached, ok := m.renderCache[key]; ok && m.renderCacheKeys[i] == key {
+			m.messages[i] = cached
+			continue
+		}
+		// Render and cache
 		m.messages[i] = m.renderer.Render(rm)
+		m.renderCache[key] = m.messages[i]
+		m.renderCacheKeys[i] = key
 	}
+}
+
+// messageCacheKey builds a unique key for a rendered message based on its
+// content, fold state, and current config. This allows cache invalidation
+// when any relevant field changes.
+func (m *model) messageCacheKey(rm renderingv2.RenderedMessage, cfg renderingv2.Config) string {
+	// Use a simple hash combining relevant fields
+	h := fnv.New64a()
+	writeField := func(s string) {
+		_, _ = h.Write([]byte(s))
+		_, _ = h.Write([]byte{'|'})
+	}
+	writeField(rm.ID)
+	writeField(rm.Role)
+	writeField(rm.From)
+	writeField(rm.Thinking)
+	writeField(rm.Content)
+	writeField(rm.ToolOut)
+	writeField(rm.Usage)
+	writeField(rm.Aux)
+	writeField(rm.Pending)
+	if rm.Folded {
+		writeField("FOLDED")
+	}
+	if cfg.HideThink {
+		writeField("HIDETHINK")
+	}
+	if cfg.HideToolCalls {
+		writeField("HIDETOOLCALLS")
+	}
+	if cfg.HideToolOut {
+		writeField("HIDETOOLOUT")
+	}
+	if cfg.HideUsageStats {
+		writeField("HIDEUSAGE")
+	}
+	if cfg.TruncateLogToolOutChars != 0 {
+		writeField(fmt.Sprintf("TRUNC%d", cfg.TruncateLogToolOutChars))
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
 }
 
 func (m *model) renderConvo(full bool, reason string) {
@@ -623,10 +691,18 @@ func (m *model) renderConvo(full bool, reason string) {
 		if m.latestRenderedIndex >= l {
 			m.latestRenderedIndex = l - 1
 		}
+		cfg := m.renderer.Config()
 		for i := m.latestRenderedIndex; i < l; i++ {
 			rm := renderingv2.Convert(m.convo[i])
 			rm.Folded = m.fold[m.convo[i].MessageID.String()]
+			// Check cache for this message
+			key := m.messageCacheKey(rm, cfg)
+			if cached, ok := m.renderCache[key]; ok {
+				m.messages[i] = cached
+				continue
+			}
 			m.messages[i] = m.renderer.Render(rm)
+			m.renderCache[key] = m.messages[i]
 		}
 		m.latestRenderedIndex = l - 1
 	}
