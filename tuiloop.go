@@ -415,9 +415,8 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.syncpage()
 			return m.UpdateBoth()
 		case "tab":
-			if len(m.slash.candidates) > 0 {
-				m.slash.idx = (m.slash.idx + 1) % len(m.slash.candidates)
-				m.textarea.SetValue("/" + m.slash.candidates[m.slash.idx])
+			if c := m.slash.cycle(); c != "" {
+				m.textarea.SetValue("/" + c)
 			}
 			return m.UpdateBoth()
 		case "down", "pgdown", "up", "pgup":

@@ -12,6 +12,8 @@ import (
 type slashCompletion struct {
 	candidates []string
 	idx        int
+	typed      string // textarea value when candidates were computed
+	last       string // typed value at last tab press; differs means fresh input
 }
 
 // overlay returns an [overlay.Overlay] listing candidates, with the
@@ -34,6 +36,33 @@ func (sc slashCompletion) overlay(typed string) overlay.Overlay {
 	return overlay.Overlay{Lines: lines}
 }
 
+// cycle returns the next completion for the typed prefix. The first tab
+// completes to the first candidate strictly longer than what was typed
+// ("/writ" -> "write"); further tabs cycle through all candidates.
+func (sc *slashCompletion) cycle() string {
+	if len(sc.candidates) == 0 {
+		return ""
+	}
+	typed := strings.TrimPrefix(sc.typed, "/")
+	if sc.last != typed {
+		// fresh keystroke: complete to first candidate strictly longer
+		// than what was typed, else first match
+		sc.typed = typed
+		sc.last = typed
+		for i, c := range sc.candidates {
+			if strings.HasPrefix(c, typed) && len(c) > len(typed) {
+				sc.idx = i
+				return c
+			}
+		}
+		sc.idx = 0
+		return sc.candidates[0]
+	}
+	// repeated tab: cycle through all candidates
+	sc.idx = (sc.idx + 1) % len(sc.candidates)
+	return sc.candidates[sc.idx]
+}
+
 // update recomputes candidates from the current textarea value. It is
 // called on every keystroke so the popup filters live.
 func (m *model) updateSlashOverlay() {
@@ -43,5 +72,5 @@ func (m *model) updateSlashOverlay() {
 		return
 	}
 	prefix := strings.TrimPrefix(val, "/")
-	m.slash = slashCompletion{candidates: slashCandidates(prefix)}
+	m.slash = slashCompletion{candidates: slashCandidates(prefix), typed: val}
 }
