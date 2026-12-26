@@ -316,6 +316,8 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			}
 		}
 		return m.WithTextMessage(fmt.Sprintf("current skills loaded %q (remove with /skill -name)", m.ocfg.SkillNames)), nil
+	case "editor":
+		return m.UpdateEditor()
 	case "truncate":
 		n := 10
 		if len(args) == 2 {

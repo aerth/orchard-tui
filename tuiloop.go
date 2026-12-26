@@ -250,6 +250,10 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		return *m, nil
 	case warning:
 		return m.WithTextMessage(string(msg)), nil
+	case editorMsg:
+		m.textarea.SetValue(string(msg))
+		nm, c := m.UpdateBoth()
+		return nm, c
 	case string:
 		return m.WithTextMessage(msg), nil
 	case error:

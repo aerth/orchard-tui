@@ -11,7 +11,7 @@ import (
 var slashCommands = []string{
 	"help", "exit", "quit", "stop", "attach", "image", "img", "update",
 	"version", "buildinfo", "approve", "deny", "think", "model", "list",
-	"host", "hide", "debug", "load", "skill", "truncate", "toggle",
+	"host", "hide", "debug", "load", "skill", "truncate", "toggle", "editor",
 	"compact", "compression", "role", "clear", "list_jobs", "undo",
 	"cd", "write", "writeall",
 }
