@@ -460,6 +460,9 @@ type model struct {
 	lineMap             []int
 	yOffsetVisual       int // tracks visual (soft-wrapped) Y offset for fold clicks
 	latestRenderedIndex int
+	// foldTargetIndex is the convo index to scroll to after a fold toggle
+	// (-1 = none pending). Set in toggleFoldAt, consumed in renderConvo.
+	foldTargetIndex int
 	// renderCache caches rendered message strings keyed by message ID.
 	// A key includes a hash of the message content, fold state, and config
 	// so cache entries invalidate automatically when anything changes.
@@ -709,7 +712,15 @@ func (m *model) renderConvo(full bool, reason string) {
 	t3 = time.Now()
 	m.buildLineMap()
 	m.viewport.SetContent(strings.Join(m.messages, "\n"))
-	if m.Stickybottom {
+	if m.foldTargetIndex >= 0 {
+		// Scroll the just-folded/unfolded message back into view: find its
+		// first visual line and set the viewport offset so that line is
+		// visible (it may have shifted because content above changed size).
+		if m.foldTargetIndex < len(m.lineMap) {
+			abs := m.lineMap[m.foldTargetIndex]
+			m.viewport.SetYOffset(abs)
+		}
+	} else if m.Stickybottom {
 		m.viewport.GotoBottom()
 	}
 }
@@ -787,11 +798,13 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	}
 	id := m.convo[ci].MessageID.String()
 	m.fold[id] = !m.fold[id]
-	// Stop sticky-bottom while folding so the view doesn't jump back to
-	// the newest message, undoing the user's scroll position.
-	m.Stickybottom = false
+	// Remember the clicked message so we can scroll it back into view
+	// after the re-render changes line heights (folding shrinks
+	// content above, which shifts the view otherwise).
+	m.foldTargetIndex = ci
 	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci)
 	m.renderConvo(true, "toggled fold")
+	m.foldTargetIndex = -1
 	return *m, nil
 }
 
