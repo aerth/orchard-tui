@@ -47,8 +47,8 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		convo:        newconvo,
 		messages:     messages,
 		Stickybottom: true,
-		hasDarkBG:    true,
-		renderer:     renderingv2.NewRenderer(true, 80),
+		hasDarkBG:    global.hasDarkBG,
+		renderer:     renderingv2.NewRenderer(global.hasDarkBG, 80),
 		fold:         map[string]bool{},
 		//	Size:         Size{Width: 80, Height: 25},
 	}

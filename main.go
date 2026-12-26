@@ -35,7 +35,6 @@ import (
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/otui"
 	"github.com/aerth/orchard-tui/pkg/persistence"
-	"github.com/aerth/orchard-tui/pkg/rendering"
 	"github.com/aerth/orchard-tui/pkg/skillfinder"
 	"github.com/aerth/orchard-tui/pkg/uistream"
 	"github.com/aerth/orchard-tui/pkg/welcomepage"
@@ -119,6 +118,7 @@ var global = struct {
 	envFile    string // cmdline flag, may be 'none'
 	Username   string // for orchard.Config
 	plainStart bool   // --plain flag: start with markdown rendering off
+	hasDarkBG  bool   // dark background detected at startup, used by initialModel
 	// Config    orchard.Config
 }{
 	cancelGen: func(error) {},
@@ -577,7 +577,7 @@ func main2() error {
 	// UI
 
 	hasDarkBG := lipgloss.HasDarkBackground(os.Stdin, os.Stdout) // slow
-	rendering.SetMdRend(hasDarkBG, 0)
+	global.hasDarkBG = hasDarkBG
 
 	var p *tea.Program
 	if startMode == 0 {
