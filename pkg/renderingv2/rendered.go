@@ -70,32 +70,33 @@ func (rm RenderedMessage) FoldedSummary() string {
 		lines := lineCount(rm.ToolOut)
 		parts = append(parts, fmt.Sprintf("tool %s: %s (%d lines hidden)", name, clip(firstLine(rm.ToolOut), 80), lines))
 	case "assistant":
-		var desc []string
+		var lines []string // output lines; first becomes the header
+		header := "assistant:"
 		if l := firstLine(rm.Content); l != "" {
-			desc = append(desc, clip(l, 80))
+			header += " " + clip(l, 80)
 		}
 		if len(rm.ToolCalls) > 0 {
 			for _, tc := range rm.ToolCalls {
 				arg := string(tc.Arguments) // json; flatten to one line
 				arg = strings.Join(strings.Fields(arg), " ")
-				parts = append(parts, fmt.Sprintf("call %s(%s)", tc.Name, clip(arg, 80)))
+				lines = append(lines, fmt.Sprintf("call %s(%s)", tc.Name, clip(arg, 80)))
+			}
+		} else {
+			// Only mention thinking when there are no tool calls: a
+			// contentless assistant with thinking usually means a
+			// cancelled (ctrl+c) stream.
+			if rm.Thinking != "" && firstLine(rm.Content) == "" {
+				header += " [thinking: " + fmt.Sprint(lineCount(rm.Thinking)) + " lines]"
+			}
+			if firstLine(rm.Content) == "" && len(lines) == 0 {
+				header += " (empty)"
 			}
 		}
-		// Only mention thinking when there is no content and no tool
-		// calls: that usually means a cancelled (ctrl+c) stream.
-		if rm.Thinking != "" && len(desc) == 0 {
-			desc = append(desc, fmt.Sprintf("[thinking: %d lines]", lineCount(rm.Thinking)))
-		}
-		if len(desc) == 0 {
-			desc = append(desc, "(empty)")
-		}
 		if rm.Usage != "" {
-			desc = append(desc, "("+clip(rm.Usage, 40)+")")
+			header += " " + clip(rm.Usage, 40)
 		}
-		parts = append(parts, "assistant: "+strings.Join(desc, " "))
-		for _, p := range parts[len(parts)-len(desc):] {
-			parts = append(parts, "  "+p)
-		}
+		out := append([]string{header}, lines...)
+		return "▸ " + strings.Join(parts, " ") + " " + strings.Join(out, "\n")
 	case "user":
 		if l := firstLine(rm.Content); l != "" {
 			s := "user: " + clip(l, 100)

@@ -138,8 +138,18 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 
 	if rm.Folded {
 		s := rm.FoldedSummary()
-		// dim the whole line so folded messages visually recede
-		return r.styles.folded.Render(r.renderSender(dark, rm.Role, rm.From, s))
+		// dim every line so folded messages visually recede; the
+		// sender label is bold so it still stands out.
+		st := r.styles.folded.Render(r.renderSender(dark, rm.Role, rm.From, ""))
+		lines := strings.Split(s, "\n")
+		for i, l := range lines {
+			if i == 0 {
+				continue
+			}
+			lines[i] = r.styles.folded.Render("  " + strings.TrimPrefix(l, "▸ "))
+		}
+		lines[0] = st + " " + strings.TrimPrefix(lines[0], "▸ ")
+		return strings.Join(lines, "\n")
 	}
 
 	var buf strings.Builder
