@@ -71,9 +71,6 @@ func (rm RenderedMessage) FoldedSummary() string {
 		parts = append(parts, fmt.Sprintf("tool %s: %s (%d lines hidden)", name, clip(firstLine(rm.ToolOut), 80), lines))
 	case "assistant":
 		var desc []string
-		if rm.Thinking != "" {
-			desc = append(desc, fmt.Sprintf("[thinking: %d lines]", lineCount(rm.Thinking)))
-		}
 		if l := firstLine(rm.Content); l != "" {
 			desc = append(desc, clip(l, 80))
 		}
@@ -87,6 +84,11 @@ func (rm RenderedMessage) FoldedSummary() string {
 				s = fmt.Sprintf("calls: %s (+%d)", strings.Join(names[:3], ", "), len(rm.ToolCalls)-3)
 			}
 			desc = append(desc, s)
+		}
+		// Only mention thinking when there is no content and no tool
+		// calls: that usually means a cancelled (ctrl+c) stream.
+		if rm.Thinking != "" && len(desc) == 0 {
+			desc = append(desc, fmt.Sprintf("[thinking: %d lines]", lineCount(rm.Thinking)))
 		}
 		if len(desc) == 0 {
 			desc = append(desc, "(empty)")
