@@ -369,8 +369,9 @@ func (m *model) resizer(full bool) {
 	m.viewport.SetWidth(m.Size.Width - m.SidebarWidth)
 	m.textarea.SetWidth(m.Size.Width - m.SidebarWidth)
 	ta := m.textarea.Height()
+	ovh := m.slash.overlay(m.textarea.Value()).Height() // completion popup rows
 	//slog.Info("resizer", "win", m.Size.Height, "ta", ta, "vp", m.Size.Height-1-ta, "msize", m.Size)
-	m.viewport.SetHeight(m.Size.Height - 1 - ta - 0)
+	m.viewport.SetHeight(m.Size.Height - 1 - ta - ovh)
 	if d := time.Since(t1); d > time.Millisecond*600 {
 		slog.Warn("slow resize before UpdateWidth", "d", d.String()) // nope
 	}
