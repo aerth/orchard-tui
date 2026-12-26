@@ -68,7 +68,7 @@ func knownSlashCommand(val string) bool {
 	cmd, _ := strings.CutPrefix(val, "/")
 	first, _, _ := strings.Cut(cmd, " ")
 	switch first {
-	case "help", "exit", "quit", "stop", "attach", "image", "img", "update", "version",
+	case "help", "exit", "quit", "attach", "image", "img", "update", "version",
 		"buildinfo", "approve", "deny", "think", "model", "list", "host", "hide",
 		"debug", "load", "skill", "truncate", "toggle", "compact", "compression",
 		"role", "clear", "list_jobs", "undo", "cd", "write", "writeall":
@@ -104,13 +104,13 @@ func isCommandWord(val string) bool {
 		return true
 	}
 	// check first word (no prefix)
-	c := strings.Count(strings.TrimSpace(val), " ")
+	c := strings.Count(strings.TrimSpace(val), " ") + 1
 	for arg := range strings.FieldsSeq(val) {
 		switch arg {
 		case "cd":
 			return c == 1
 		case "help", "exit", "quit", "stop":
-			return true
+			return c == 1
 		}
 		break // first word only
 	}
@@ -450,9 +450,16 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 			m.WithError(fmt.Errorf("%q already exists", name))
 			return m.UpdateViewport(nil, "")
 		}
-		top := m.convo.TopRole("assistant")
-		if top.Role != "assistant" || top.Content == "" {
-			m.WithError(fmt.Errorf("no assistant message found"))
+		topI := m.convo.RIndexFunc(func(cm mllm.ChatMessage) bool {
+			return (cm.Role == "assistant" || cm.Role == "tool") && cm.Content != ""
+		})
+		if topI < 0 {
+			m.WithError(fmt.Errorf("no assistant/tool message found"))
+			return m.UpdateViewport(nil, "")
+		}
+		top := m.convo[topI]
+		if top.Content == "" {
+			m.WithError(fmt.Errorf("no assistant/tool message found"))
 			return m.UpdateViewport(nil, "")
 		}
 		if err := os.WriteFile(name, []byte(top.Content), 0o644); err != nil {
