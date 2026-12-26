@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/aerth/mostly/mllm"
-	vec "github.com/asg017/sqlite-vec-go-bindings/cgo"
+	// vec "github.com/asg017/sqlite-vec-go-bindings/cgo"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -29,7 +29,7 @@ func Opendb(dbfile string) *gorm.DB {
 		return nil
 	}
 	dbfile = tilde(dbfile)
-	vec.Auto()
+	//vec.Auto()
 	db, err := gorm.Open(sqlite.Open(dbfile), &gorm.Config{})
 	if err != nil {
 		slog.Error("opening db failed, will proceed with no persistence", "err", err)

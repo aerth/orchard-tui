@@ -15,7 +15,12 @@ import (
 
 var client = mllm.Default()
 
+var wip = true
+
 func init() {
+	if wip {
+		return
+	}
 	notesdb.NewQueryFunc = func(ctx context.Context, name string, content string) ([]float32, error) {
 		got, err := client.Embed(ctx, mllm.NewNomicQuery(content))
 		if err != nil {
@@ -57,7 +62,7 @@ func vdoc(t *testing.T, name string, s string) notesdb.Document {
 }
 
 func TestVecMem(t *testing.T) {
-	if client.Host.Host == "" {
+	if wip || client.Host.Host == "" {
 		t.SkipNow()
 	}
 	d1 := vdoc(t, "/tmp/hello.md", "hello world hi greetings")
@@ -87,7 +92,7 @@ func TestVecMem(t *testing.T) {
 }
 
 func TestVecDB(t *testing.T) {
-	if client.Host.Host == "" {
+	if wip || client.Host.Host == "" {
 		t.SkipNow()
 	}
 	var err error

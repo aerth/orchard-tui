@@ -9,7 +9,6 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/aerth/mostly v0.5.12
 	github.com/aerth/orchard v0.0.41
-	github.com/asg017/sqlite-vec-go-bindings v0.1.6
 	github.com/atotto/clipboard v0.1.4
 	golang.org/x/text v0.45.0
 	gorm.io/driver/sqlite v1.6.0
