@@ -3,8 +3,13 @@ package main
 import (
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/aerth/orchard-tui/pkg/overlay"
 )
+
+// dimmed styles completion popup lines in a muted color so the list is
+// readable without drawing attention away from the conversation.
+var dimmed = lipgloss.NewStyle().Foreground(lipgloss.Color("8")) // bright black (gray)
 
 // slashCompletion holds live slash-command completion state for the model.
 // candidates is recomputed on every keystroke (see updateSlashOverlay);
@@ -27,11 +32,10 @@ func (sc slashCompletion) overlay(typed string) overlay.Overlay {
 	for i, c := range sc.candidates {
 		line := "/" + c
 		if i == sc.idx {
-			line = "▸ " + line // highlight selected
-		} else {
-			line = "  " + line
+			lines = append(lines, dimmed.Render("▸ "+line)) // selected
+			continue
 		}
-		lines = append(lines, line)
+		lines = append(lines, dimmed.Render("  "+line)) // unselected, dimmed
 	}
 	return overlay.Overlay{Lines: lines}
 }
