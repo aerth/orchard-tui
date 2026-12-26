@@ -12,6 +12,8 @@
     	bot name used in some places (default "Orchard")
   -c value
     	config file path (yaml)
+  -compression-chunk int
+    	number of messages compressed per chunk (default 20) (default 20)
   -db string
     	path to sqlite db file (optional, for persistence. in-memory usage: "file::memory:?cache=shared")
   -delete-thread value
@@ -31,9 +33,9 @@
   -keep-alive int
     	keep-alive (default 0 does not send to api, use -1 for infinite) (default -1)
   -limit-history int
-    	limit history (convo) given to llm (default 1000)
+    	limit convo history (number of messages) when sending to llm (default 1000)
   -limit-rounds int
-    	limit rounds (turns) in the loop (-1 infinite) (default -1)
+    	limit rounds (turns) in the Run loop (-1 infinite) (default -1)
   -llm-ctx int
     	llm num_ctx (0 does not send to api)
   -llm-seed int
@@ -49,9 +51,11 @@
   -no-bash
     	remove bash tool, only use toolboxes
   -no-run
-    	experimental: for external tool runner, use --tool-fd
+    	experimental: for external tool runner, use --fd-tool
   -now
     	dont perform startup check
+  -perm value
+    	session permission mode: read (read-only) or write (writable). Defaults to ORCHARD_PERM env or 'write'
   -placeholder string
     	placeholder on new conversation
   -plain
@@ -73,7 +77,7 @@
   -tool value
     	add one or comma/space-separated list of tools to be allowed. may be used multiple times.
   -tool-ephemeral int
-    	forget tool outputs after this many messages, 0 to disable (default 10)
+    	forget tool outputs after this many messages, 0 to disable
   -toolhook value
     	add tool hook, a shell cmdline for after running tool by name. (can be used multiple times) in format toolname:commandline. use quotes. for example: --toolhook "apply_patch_id:make lint" or --toolhook "all:make lint"
   -ui-fps value
