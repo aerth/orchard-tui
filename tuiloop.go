@@ -275,6 +275,16 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				m.convo[i].Images = nil
 			}
 		}
+		// Detect context-size-exceeded errors and offer a hint.
+		if strings.Contains(errmsg, "context size") || strings.Contains(errmsg, "exceed_context_size_error") {
+			convoNoAux := m.convo.WithoutAux()
+			convoSize := len(convoNoAux)
+			halfSize := convoSize / 2
+			if halfSize > 0 {
+				errmsg = fmt.Sprintf("%s\n\nTry: /truncate %d (current convo: %d messages)", errmsg, halfSize, convoSize)
+				msg = fmt.Errorf("%s", errmsg)
+			}
+		}
 		return m.WithError(msg), nil
 	case tea.PasteStartMsg:
 		return *m, nil
