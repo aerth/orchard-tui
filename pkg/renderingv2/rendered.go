@@ -75,15 +75,11 @@ func (rm RenderedMessage) FoldedSummary() string {
 			desc = append(desc, clip(l, 80))
 		}
 		if len(rm.ToolCalls) > 0 {
-			names := make([]string, 0, len(rm.ToolCalls))
 			for _, tc := range rm.ToolCalls {
-				names = append(names, tc.Name)
+				arg := string(tc.Arguments) // json; flatten to one line
+				arg = strings.Join(strings.Fields(arg), " ")
+				parts = append(parts, fmt.Sprintf("call %s(%s)", tc.Name, clip(arg, 80)))
 			}
-			s := "calls: " + strings.Join(names, ", ")
-			if len(rm.ToolCalls) > 3 {
-				s = fmt.Sprintf("calls: %s (+%d)", strings.Join(names[:3], ", "), len(rm.ToolCalls)-3)
-			}
-			desc = append(desc, s)
 		}
 		// Only mention thinking when there is no content and no tool
 		// calls: that usually means a cancelled (ctrl+c) stream.
@@ -97,6 +93,9 @@ func (rm RenderedMessage) FoldedSummary() string {
 			desc = append(desc, "("+clip(rm.Usage, 40)+")")
 		}
 		parts = append(parts, "assistant: "+strings.Join(desc, " "))
+		for _, p := range parts[len(parts)-len(desc):] {
+			parts = append(parts, "  "+p)
+		}
 	case "user":
 		if l := firstLine(rm.Content); l != "" {
 			s := "user: " + clip(l, 100)
