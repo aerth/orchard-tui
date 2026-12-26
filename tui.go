@@ -310,12 +310,14 @@ func (m *model) UpdateViewport(msg any, key string) (model, tea.Cmd) {
 	switch key {
 	case "up", "down", "pgup", "pgdown", "end", "home", "mouseup", "mousedown", "wheelup", "wheeldown":
 		m.viewport, _ = m.viewport.Update(msg)
+		m.updateVisualYOffset()
 		m.mkview()
 		return *m, nil
 	}
 	switch msg.(type) {
 	case struct{}:
 		m.viewport, _ = m.viewport.Update(msg)
+		m.updateVisualYOffset()
 		m.mkview()
 		return *m, nil
 	}
@@ -323,6 +325,7 @@ func (m *model) UpdateViewport(msg any, key string) (model, tea.Cmd) {
 	switch typ {
 	case "tea", "cursor": // mouse cursor events
 		m.viewport, _ = m.viewport.Update(msg)
+		m.updateVisualYOffset()
 		m.mkview()
 		return *m, nil
 	}
@@ -451,9 +454,10 @@ type model struct {
 	textarea     textarea.Model    // customized in [NewTextarea]()
 	messages     []string          // TODO: rename to rendered
 	convo        mllm.ChatMessages // convo is list of chat-or-ui messages
-	// lineMap maps viewport line index to convo index, for mouse-click folding.
+	// lineMap maps viewport visual line index to convo index, for mouse-click folding.
 	// Populated in renderConvo; nil when fold is unavailable.
 	lineMap             []int
+	yOffsetVisual       int // tracks visual (soft-wrapped) Y offset for fold clicks
 	latestRenderedIndex int
 
 	startAt int // for keeping old messages visible in ui but not using in requests
@@ -668,6 +672,12 @@ func (m *model) mkview() {
 	m.viewportView = m.viewport.View() // SLOW 28ms?
 }
 
+// updateVisualYOffset syncs yOffsetVisual with the viewport's current position.
+// This tracks where we are in the visual (soft-wrapped) line space for fold clicks.
+func (m *model) updateVisualYOffset() {
+	m.yOffsetVisual = m.viewport.YOffset()
+}
+
 // toggleFoldAt toggles the fold state of the message at the given terminal
 // row (y). Clicks above the viewport content area are ignored. When the
 // clicked message is found, its fold state is flipped and the conversation
@@ -685,7 +695,8 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	}
 	// Mouse click y is in absolute terminal coordinates.
 	// Convert to viewport-relative line index by subtracting the Y offset.
-	line := y - m.viewport.YOffset()
+	// Use yOffsetVisual to account for soft-wrapping (visual line space).
+	line := y - m.yOffsetVisual
 	// Ensure the click is within the visible viewport area (Height is the
 	// rendered/visible line count in bubbles v2).
 	if line < 0 || line >= vpH {
