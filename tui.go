@@ -359,6 +359,7 @@ func (m *model) UpdateTextarea(msg any) (model, tea.Cmd) {
 	if m.textarea.Height() != h1 {
 		m.Size.Dirty = true // faster than resizing in this frame
 	}
+	m.updateSlashOverlay() // live slash-command completion popup
 	return *m, tea.Batch(cmd)
 }
 
@@ -480,6 +481,7 @@ type model struct {
 	hasDarkBG               bool
 	renderer                *renderingv2.Renderer
 	fold                    map[string]bool
+	slash                   slashCompletion // live tab-completion state for /commands
 	recentroles             []string
 	isblinking              bool
 	latestUpdate            any

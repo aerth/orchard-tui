@@ -59,10 +59,11 @@ func (m *model) viewPage1() tea.View {
 				panic("oops")
 			}
 			rr := m.rr // updated in [model.Update] every [tuilite.TickMsg] in [model.regenRR]
-			v.Content = viewportView + "\n" + rr + m.textarea.View()
+			ov := m.slash.overlay(m.textarea.Value())
+			v.Content = viewportView + "\n" + rr + "\n" + ov.View() + m.textarea.View()
 			c := m.textarea.Cursor()
 			if c != nil {
-				c.Y += lipgloss.Height(viewportView)
+				c.Y += lipgloss.Height(viewportView) + ov.Height()
 				if rr != "" {
 					c.Y += 1
 				}
@@ -412,6 +413,12 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 		case "shift+tab":
 			m.renderer.ToggleMarkdown()
 			m.syncpage()
+			return m.UpdateBoth()
+		case "tab":
+			if len(m.slash.candidates) > 0 {
+				m.slash.idx = (m.slash.idx + 1) % len(m.slash.candidates)
+				m.textarea.SetValue("/" + m.slash.candidates[m.slash.idx])
+			}
 			return m.UpdateBoth()
 		case "down", "pgdown", "up", "pgup":
 			if key == "up" || key == "pgup" {
