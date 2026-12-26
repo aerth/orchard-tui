@@ -197,8 +197,19 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 
 	rm.Thinking = cm.Reasoning
 	rm.Content = cm.Content
+	// Compact stats summary: total duration + token counts, e.g. "(5.84s, 1234 tokens)".
 	if cm.Usage != nil || cm.Timings != nil {
-		rm.Usage = cm.SummaryString()
+		st := mllm.NewStats(cm.Usage, cm.Timings)
+		var u []string
+		if st.TotalDuration != 0 {
+			u = append(u, fmt.Sprintf("%.2fs", st.TotalDuration.Seconds()))
+		}
+		if cm.Usage != nil && cm.Usage.TotalTokens != nil {
+			u = append(u, fmt.Sprintf("%d tokens", *cm.Usage.TotalTokens))
+		}
+		if len(u) != 0 {
+			rm.Usage = "(" + strings.Join(u, ", ") + ")"
+		}
 	}
 
 	for _, v := range cm.ToolCalls {
