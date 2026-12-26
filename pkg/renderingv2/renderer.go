@@ -24,7 +24,7 @@ type Renderer struct {
 }
 
 type styles struct {
-	sender, thinking, toolcall, usage, errorStyle, warning, infoStyle lipgloss.Style
+	sender, thinking, toolcall, usage, errorStyle, warning, infoStyle, folded lipgloss.Style
 }
 
 // NewRenderer returns a Renderer with DefaultConfig, dark background
@@ -138,7 +138,8 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 
 	if rm.Folded {
 		s := rm.FoldedSummary()
-		return r.renderSender(dark, rm.Role, rm.From, s)
+		// dim the whole line so folded messages visually recede
+		return r.styles.folded.Render(r.renderSender(dark, rm.Role, rm.From, s))
 	}
 
 	var buf strings.Builder
@@ -280,6 +281,7 @@ func newStyles() styles {
 		errorStyle: lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("1")),
 		warning:    lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("3")),
 		infoStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("7")),
+		folded:     lipgloss.NewStyle().Faint(true),
 	}
 }
 

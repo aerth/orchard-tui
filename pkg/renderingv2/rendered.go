@@ -52,37 +52,85 @@ type ToolCall struct {
 }
 
 // FoldedSummary returns the single-line minimized summary of rm,
-// prefixed with a fold indicator (▸) so the user knows it can be expanded.
+// prefixed with a fold indicator (▸) so the user knows it can be
+// expanded. It packs in as much info as fits on one line: timestamp,
+// quoted content preview, tool-call names, hidden line counts and
+// token usage.
 func (rm RenderedMessage) FoldedSummary() string {
+	var parts []string
+	if rm.CreatedAt != "" {
+		parts = append(parts, rm.CreatedAt)
+	}
 	switch rm.Role {
 	case "tool":
 		name := rm.ToolName()
 		if name == "" {
 			name = rm.From
 		}
-		return fmt.Sprintf("▸ tool: %s", name)
+		lines := lineCount(rm.ToolOut)
+		parts = append(parts, fmt.Sprintf("tool %s: %s (%d lines hidden)", name, clip(firstLine(rm.ToolOut), 80), lines))
 	case "assistant":
+		var desc []string
 		if rm.Thinking != "" {
-			return "▸ assistant: [thinking]"
+			desc = append(desc, fmt.Sprintf("[thinking: %d lines]", lineCount(rm.Thinking)))
 		}
-		if rm.Content != "" {
-			return "▸ assistant: " + firstLine(rm.Content)
+		if l := firstLine(rm.Content); l != "" {
+			desc = append(desc, clip(l, 80))
 		}
 		if len(rm.ToolCalls) > 0 {
-			return "▸ assistant: [tool calls]"
+			names := make([]string, 0, len(rm.ToolCalls))
+			for _, tc := range rm.ToolCalls {
+				names = append(names, tc.Name)
+			}
+			s := "calls: " + strings.Join(names, ", ")
+			if len(rm.ToolCalls) > 3 {
+				s = fmt.Sprintf("calls: %s (+%d)", strings.Join(names[:3], ", "), len(rm.ToolCalls)-3)
+			}
+			desc = append(desc, s)
 		}
-		return "▸ assistant: (empty)"
+		if len(desc) == 0 {
+			desc = append(desc, "(empty)")
+		}
+		if rm.Usage != "" {
+			desc = append(desc, "("+clip(rm.Usage, 40)+")")
+		}
+		parts = append(parts, "assistant: "+strings.Join(desc, " "))
 	case "user":
-		if rm.Content != "" {
-			return "▸ user: " + firstLine(rm.Content)
+		if l := firstLine(rm.Content); l != "" {
+			s := "user: " + clip(l, 100)
+			if n := lineCount(rm.Content); n > 1 {
+				s += fmt.Sprintf(" (%d lines)", n)
+			}
+			parts = append(parts, s)
+		} else {
+			parts = append(parts, "user: (empty)")
 		}
-		return "▸ user: (empty)"
 	default:
 		if rm.From != "" {
-			return fmt.Sprintf("▸ %s: %s", rm.From, firstLine(rm.Content))
+			parts = append(parts, rm.From+":")
 		}
-		return "▸ " + firstLine(rm.Content)
+		if l := firstLine(rm.Content); l != "" {
+			parts = append(parts, clip(l, 100))
+		}
 	}
+	return "▸ " + strings.Join(parts, " ")
+}
+
+// lineCount returns the number of lines in s (min 1 if non-empty).
+func lineCount(s string) int {
+	if strings.TrimSpace(s) == "" {
+		return 0
+	}
+	return strings.Count(s, "\n") + 1
+}
+
+// clip truncates s to at most n runes, appending an ellipsis when cut.
+func clip(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= n {
+		return string(r)
+	}
+	return string(r[:n]) + "…"
 }
 
 // ToolName returns the tool name for tool-role messages.
@@ -170,7 +218,7 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 
 // firstLine returns the first non-empty line of s, trimmed.
 func firstLine(s string) string {
-	for _, line := range strings.Split(s, "\n") {
+	for line := range strings.SplitSeq(s, "\n") {
 		if strings.TrimSpace(line) != "" {
 			return strings.TrimSpace(line)
 		}
