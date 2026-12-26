@@ -43,6 +43,7 @@ The TUI has multiple pages. Page `1` is the main chat view.
 | `Up` / `PgUp` | Scroll the viewport up (disables sticky-bottom mode) |
 | `Down` / `PgDown` | Scroll the viewport down |
 | `Shift+Tab` | Toggle markdown rendering on/off |
+| `Tab` | Slash-command completion: shows matching `/commands` above the input; each press cycles to the next match, filling the textarea. Typing `/` filters live. |
 
 ## Mouse
 
