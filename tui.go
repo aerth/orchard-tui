@@ -759,6 +759,11 @@ func (m *model) updateVisualYOffset() {
 // clicked message is found, its fold state is flipped and the conversation
 // is fully re-rendered.
 func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
+	// DEBUG: report what we know when a click arrives
+	slog.Info("fold click", "x", x, "y", y, "vpH", m.viewport.Height(), "vpW", m.viewport.Width(),
+		"vpYOff", m.viewport.YOffset(), "yOffVisual", m.yOffsetVisual,
+		"convoLen", len(m.convo), "msgsLen", len(m.messages), "lineMapLen", len(m.lineMap),
+		"page", m.page, "sticky", m.Stickybottom, "atBottom", m.viewport.AtBottom())
 	if len(m.lineMap) == 0 || len(m.convo) == 0 || m.page > 1 {
 		return *m, nil
 	}
@@ -769,15 +774,12 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	if y >= vpH {
 		return *m, nil
 	}
-	// Mouse click y is in absolute terminal coordinates.
-	// Convert to viewport-relative line index by subtracting the Y offset.
-	// Use yOffsetVisual to account for soft-wrapping (visual line space).
-	line := y - m.yOffsetVisual
-	// Ensure the click is within the visible viewport area (Height is the
-	// rendered/visible line count in bubbles v2).
-	if line < 0 || line >= vpH {
-		return *m, nil
-	}
+	// Mouse click y is relative to the viewport's top edge, so it maps
+	// directly onto lineMap (which spans all content lines, including
+	// soft-wrapped ones). Do NOT subtract the scroll offset here: the
+	// viewport renders the same visible rows regardless of scroll, and
+	// convoIndexAtLine adds the document offset back when indexing.
+	line := y
 	_ = x // fold applies to whole message regardless of column
 	ci := m.convoIndexAtLine(line)
 	if ci < 0 || ci >= len(m.convo) {
@@ -785,6 +787,9 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	}
 	id := m.convo[ci].MessageID.String()
 	m.fold[id] = !m.fold[id]
+	// Stop sticky-bottom while folding so the view doesn't jump back to
+	// the newest message, undoing the user's scroll position.
+	m.Stickybottom = false
 	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci)
 	m.renderConvo(true, "toggled fold")
 	return *m, nil
