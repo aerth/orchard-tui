@@ -418,8 +418,6 @@ func main2() error {
 		}
 	}
 
-	// TODO: remove include_usage as its default now in mllm package?
-	ocfg.E.Options.StreamOptions = map[string]any{"include_usage": true}
 	ocfg.UserName = global.Username
 	ocfg.DB = global.gdbx
 	ocfg.Toolbox = tools
