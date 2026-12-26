@@ -99,7 +99,7 @@ var (
 	logfilename         = "/tmp/orchard.json.log"
 )
 
-var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, shift+enter: newline, shift+tab: toggle render, enter: send, use /help for additional help"
+var helpmode = "Keybinds: ctrl+c/esc: cancel, ctrl+q: quit, tab: complete /command, shift+enter: newline, shift+tab: toggle render, enter: send, use /help for additional help"
 
 var programOptions = []tea.ProgramOption{
 	tea.WithoutSignalHandler(),
