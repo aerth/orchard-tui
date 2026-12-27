@@ -48,7 +48,7 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		ocfg:         &ocfg,
 		convo:        newconvo,
 		messages:     messages,
-		Stickybottom: false,
+		Stickybottom: true, // should go to bottom init
 		hasDarkBG:    global.hasDarkBG,
 		renderer:     renderingv2.NewRenderer(global.hasDarkBG, 80),
 		fold:         map[string]bool{},
@@ -311,7 +311,16 @@ type NewRR string
 // see [model.View]
 func (m *model) UpdateViewport(msg any, key string) (model, tea.Cmd) {
 	switch key {
-	case "up", "down", "pgup", "pgdown", "mouseup", "mousedown", "wheelup", "wheeldown":
+	case "down", "pgdown", "mousedown", "wheeldown":
+		m.viewport, _ = m.viewport.Update(msg)
+		m.Stickybottom = m.Stickybottom || m.viewport.AtBottom()
+		if m.Stickybottom {
+			m.viewport.GotoBottom()
+		}
+		m.updateVisualYOffset()
+		m.mkview()
+		return *m, nil
+	case "up", "pgup", "mouseup", "wheelup":
 		m.viewport, _ = m.viewport.Update(msg)
 		m.updateVisualYOffset()
 		m.mkview()
@@ -717,32 +726,12 @@ func (m *model) renderConvo(full bool, reason string) {
 	}
 	t3 = time.Now()
 	m.buildLineMap()
-	// Remember scroll position before replacing content: SetContent
-	// can transiently mis-report position while content grows, so
-	// sticky-bottom must be restored from the pre-set state.
-	wasAtBottom := m.viewport.AtBottom()
 	m.viewport.SetContent(strings.Join(m.messages, "\n"))
-	if m.foldTargetIndex >= 0 {
-		// Scroll the just-folded/unfolded message to the TOP of the
-		// viewport (like clicking a line number in an editor). lineMap
-		// is already in visual (soft-wrapped) row space, so use its
-		// value directly as the YOffset.
-		if m.foldTargetIndex < len(m.lineMap) {
-			y := m.lineMap[m.foldTargetIndex]
-			// when the whole conversation fits (short content), keep the
-			// target fully visible: SetYOffset clamps to maxYOffset, so
-			// pull the target back if the clamp moved it out of view.
-			if vpH := m.viewport.Height(); vpH > 0 {
-				if total := m.viewport.TotalLineCount(); total <= vpH {
-					y = min(y, max(0, total-vpH))
-				}
-			}
-			m.viewport.SetYOffset(y)
-		}
-	} else if m.Stickybottom || wasAtBottom {
+	if m.Stickybottom || m.viewport.AtBottom() {
 		// Stickybottom can lag a frame behind the actual scroll state
 		// (e.g. right after SetContent grew the content), so fall back
-		// to the pre-content position we recorded above.
+		// to the post-content AtBottom() check, which sees the fresh
+		// content geometry.
 		m.Stickybottom = true
 		m.viewport.GotoBottom()
 	}
@@ -791,7 +780,7 @@ func (m *model) updateVisualYOffset() {
 // is fully re-rendered.
 func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	// DEBUG: report what we know when a click arrives
-	slog.Info("fold click", "x", x, "y", y, "vpH", m.viewport.Height(), "vpW", m.viewport.Width(),
+	slog.Debug("fold click", "x", x, "y", y, "vpH", m.viewport.Height(), "vpW", m.viewport.Width(),
 		"vpYOff", m.viewport.YOffset(), "yOffVisual", m.yOffsetVisual,
 		"convoLen", len(m.convo), "msgsLen", len(m.messages), "lineMapLen", len(m.lineMap),
 		"page", m.page, "sticky", m.Stickybottom, "atBottom", m.viewport.AtBottom())
@@ -822,7 +811,7 @@ func (m *model) toggleFoldAt(x, y int) (model, tea.Cmd) {
 	// after the re-render changes line heights (folding shrinks
 	// content above, which shifts the view otherwise).
 	m.foldTargetIndex = ci
-	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci)
+	slog.Info("toggled fold", "msg", id, "role", m.convo[ci].Role, "convoIdx", ci, "isAux", m.convo[ci].Aux != nil)
 	m.renderConvo(true, "toggled fold")
 	m.foldTargetIndex = -1
 	return *m, nil
