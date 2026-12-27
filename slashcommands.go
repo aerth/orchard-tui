@@ -189,7 +189,10 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.addPendingImage(args[1])
 		return *m, nil
 	case "update":
-		go doUpdate()
+		// TODO: add confirm, maybe set GOBIN, etc
+		go doUpdateSelfGoInstall()
+		// TODO: add  ask update tools, orchard-io, etc
+		// TODO: ask to run migrations if config changed etc
 		return *m, nil
 	case "version":
 		return m.printf("%s %s", version, gitcommit), nil
@@ -235,7 +238,12 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		if len(args) == 1 {
 			return m.WithTextMessage("Usage: /list [models|roles|jobs|tools]"), nil
 		}
+		wrapjson := func(j any) string {
+			js := string(ncode.JSONIndent(j)) // 2-space indent for readability in the TUI
+			return "```\n" + js + "\n```\n"
+		}
 		switch args[1] {
+		// TODO: add more things to list
 		case "tools":
 			return m.printf("Available tools:\n%s", strings.Join(m.ocfg.Toolbox.Names(), "\n")), nil
 		case "models":
@@ -562,47 +570,7 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	}
 }
 
-func wrapjson(j any) string {
-	js := string(ncode.JSONIndent(j)) // 2-space indent for readability in the TUI
-	return "```\n" + js + "\n```\n"
-}
-
-var _ = indexOfNonAux
-
-func indexOfNonAux(convo mllm.ChatMessages) int {
-	for i := range convo {
-		if convo[i].Aux == nil {
-			return i
-		}
-	}
-	return -1
-}
-
-type IDs []uuid.UUID
-
-func (ii IDs) Strings() []string {
-	if ii == nil {
-		return nil
-	}
-	a := make([]string, len(ii))
-	for i := range ii {
-		a[i] = ii[i].String()
-	}
-	return a
-}
-
-func MessageIDs(msgs []mllm.ChatMessage) IDs {
-	if msgs == nil {
-		return nil
-	}
-	a := make(IDs, len(msgs))
-	for i := range msgs {
-		a[i] = msgs[i].MessageID
-	}
-	return a
-}
-
-func doUpdate() {
+func doUpdateSelfGoInstall() {
 	slog.Info("started update...")
 	defer func() {
 		slog.Info("finished update...")
