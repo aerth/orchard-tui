@@ -22,6 +22,7 @@ import (
 	"github.com/aerth/mostly/stackerr"
 	"github.com/aerth/orchard"
 	"github.com/aerth/orchard-tui/pkg/chatmodel"
+	"github.com/aerth/orchard-tui/pkg/mutato"
 	"github.com/aerth/orchard-tui/pkg/renderingv2"
 	"github.com/aerth/orchard-tui/pkg/tuilite"
 )
@@ -47,10 +48,11 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		ocfg:         &ocfg,
 		convo:        newconvo,
 		messages:     messages,
-		Stickybottom: true,
+		Stickybottom: false,
 		hasDarkBG:    global.hasDarkBG,
 		renderer:     renderingv2.NewRenderer(global.hasDarkBG, 80),
 		fold:         map[string]bool{},
+		mutators:     mutato.New(),
 		//	Size:         Size{Width: 80, Height: 25},
 	}
 	if global.plainStart {
@@ -309,7 +311,7 @@ type NewRR string
 // see [model.View]
 func (m *model) UpdateViewport(msg any, key string) (model, tea.Cmd) {
 	switch key {
-	case "up", "down", "pgup", "pgdown", "end", "home", "mouseup", "mousedown", "wheelup", "wheeldown":
+	case "up", "down", "pgup", "pgdown", "mouseup", "mousedown", "wheelup", "wheeldown":
 		m.viewport, _ = m.viewport.Update(msg)
 		m.updateVisualYOffset()
 		m.mkview()
@@ -472,6 +474,10 @@ type model struct {
 	renderCacheKeys []string
 
 	startAt int // for keeping old messages visible in ui but not using in requests
+
+	// mutators is the Mutation Hook chain (pkg/mutato). Currently only
+	// exercised by /truncate, which is the deliberate cache-bust point.
+	mutators *mutato.Manager
 
 	page  int
 	page5 tea.Model
@@ -711,16 +717,33 @@ func (m *model) renderConvo(full bool, reason string) {
 	}
 	t3 = time.Now()
 	m.buildLineMap()
+	// Remember scroll position before replacing content: SetContent
+	// can transiently mis-report position while content grows, so
+	// sticky-bottom must be restored from the pre-set state.
+	wasAtBottom := m.viewport.AtBottom()
 	m.viewport.SetContent(strings.Join(m.messages, "\n"))
 	if m.foldTargetIndex >= 0 {
-		// Scroll the just-folded/unfolded message back into view: find its
-		// first visual line and set the viewport offset so that line is
-		// visible (it may have shifted because content above changed size).
+		// Scroll the just-folded/unfolded message to the TOP of the
+		// viewport (like clicking a line number in an editor). lineMap
+		// is already in visual (soft-wrapped) row space, so use its
+		// value directly as the YOffset.
 		if m.foldTargetIndex < len(m.lineMap) {
-			abs := m.lineMap[m.foldTargetIndex]
-			m.viewport.SetYOffset(abs)
+			y := m.lineMap[m.foldTargetIndex]
+			// when the whole conversation fits (short content), keep the
+			// target fully visible: SetYOffset clamps to maxYOffset, so
+			// pull the target back if the clamp moved it out of view.
+			if vpH := m.viewport.Height(); vpH > 0 {
+				if total := m.viewport.TotalLineCount(); total <= vpH {
+					y = min(y, max(0, total-vpH))
+				}
+			}
+			m.viewport.SetYOffset(y)
 		}
-	} else if m.Stickybottom {
+	} else if m.Stickybottom || wasAtBottom {
+		// Stickybottom can lag a frame behind the actual scroll state
+		// (e.g. right after SetContent grew the content), so fall back
+		// to the pre-content position we recorded above.
+		m.Stickybottom = true
 		m.viewport.GotoBottom()
 	}
 }
@@ -737,13 +760,10 @@ func (m *model) buildLineMap() {
 	n := len(m.messages)
 	m.lineMap = make([]int, 0, n*2)
 	for i, msg := range m.messages {
-		for _, line := range strings.Split(msg, "\n") {
+		for line := range strings.SplitSeq(msg, "\n") {
 			w := lipgloss.Width(line)
-			rows := (w + width - 1) / width
-			if rows < 1 {
-				rows = 1
-			}
-			for r := 0; r < rows; r++ {
+			rows := max((w+width-1)/width, 1)
+			for range rows {
 				m.lineMap = append(m.lineMap, i)
 			}
 		}
