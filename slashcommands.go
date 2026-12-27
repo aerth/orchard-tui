@@ -314,12 +314,18 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		if len(args) != 2 {
 			return m.printf("need filename argument"), nil
 		}
-		thing, err := os.ReadFile(tilde(args[1]))
+		path := tilde(args[1])
+		thing, err := os.ReadFile(path)
 		if err != nil {
 			return m.printf("load file failed: %+v", err), nil
 		}
-		m.ocfg.PromptSuffix += "\n" + string(thing)
-		return m.WithTextMessage(fmt.Sprintf("current prompt suffix:\n\n%s\n", m.ocfg.PromptSuffix)), nil
+		content := fmt.Sprintf("The contents of %q:\n\n%s", path, string(thing))
+		usermsg := mllm.Message{Role: "user", Content: content}.
+			ToThreadMessage(m.userName, m.threadID)
+		usermsg.Meta = MsgMeta{"filename": path}
+		m.appendConvoMessage(*usermsg, "")
+		m.renderConvo(false, "load")
+		return m.WithTextMessage(fmt.Sprintf("loaded %q into the conversation", path)), nil
 	case "skill":
 		if len(args) == 2 {
 			post, isMinus := strings.CutPrefix(args[1], "-")
@@ -349,14 +355,60 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.messages = make([]string, len(m.convo), 10000) // realign messages after WithoutAux
 		m.latestRenderedIndex = 0
 		l := len(m.convo)
-		if l < n {
-			m.renderConvo(false, "truncate")
-			return m.WithTextMessage(fmt.Sprintf("not enough messages to truncate (%d > %d)", n, l)), nil
+		switch {
+		case n > 0:
+			// positive n: keep the last n messages (positional, role-agnostic)
+			if l < n {
+				m.renderConvo(false, "truncate")
+				return m.WithTextMessage(fmt.Sprintf("not enough messages to truncate (%d > %d)", n, l)), nil
+			}
+			m.convo = m.convo[l-n:]
+			m.messages = m.messages[l-n:]
+		case n == 0:
+			// zero: same as /clear
+			return m.SlashCommandHandler("/clear")
+		default:
+			// negative n: find the |n|-th most recent user message and keep
+			// it onward (cut the beginning). e.g. /truncate -1 cuts at the
+			// first user message, usually a no-op since it is m.convo[0].
+			keep := 0
+			i := -1
+			for j := l - 1; j >= 0; j-- {
+				if m.convo[j].Role == "user" {
+					keep++
+					if keep == -n {
+						i = j
+						break
+					}
+				}
+			}
+			if i < 0 {
+				m.renderConvo(false, "truncate")
+				return m.WithTextMessage(fmt.Sprintf("not enough user messages to truncate (%d)", -n)), nil
+			}
+			m.convo = m.convo[i:]
+			m.messages = m.messages[i:]
 		}
-		m.convo = m.convo[l-n:]
-		m.messages = m.messages[l-n:]
+		// Mutation Hook: /truncate is the deliberate cache-bust point, so
+		// run any registered mutators (shrink/reorder/append) here, in one
+		// go, instead of per-round. Errors surface as a UI message.
+		if m.mutators != nil {
+			if mutated, err := m.mutators.Run(context.TODO(), m.convo); err != nil {
+				slog.Error("truncate mutators failed", "err", err)
+				m.WithError(err)
+			} else {
+				m.convo = mutated
+			}
+		}
 		m.renderConvo(false, "truncate")
-		return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
+		switch {
+		case n == 0:
+			return *m, nil // /clear already reported
+		case n < 0:
+			return m.WithTextMessage(fmt.Sprintf("truncated the beginning up to the %d most recent user message", -n)), nil
+		default:
+			return m.WithTextMessage(fmt.Sprintf("truncated to %d messages", n)), nil
+		}
 
 	case "toggle":
 		m.renderer.ToggleMarkdown()
@@ -424,7 +476,19 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 	case "list_jobs":
 		return m.WithTextMessage(fmt.Sprintf("%s", bgjobs.ListJobs())), nil
 	case "undo":
-		return m.WithTextMessage("undo is not implemented"), nil
+		// cut from the newest end: drop the most recent message. Repeat
+		// /undo to keep popping.
+		global.cancelGen(stackerr.Errorf("undo slash command was called"))
+		m.convo = m.convo.WithoutAux()
+		m.messages = make([]string, len(m.convo), 10000)
+		m.latestRenderedIndex = 0
+		if len(m.convo) == 0 {
+			return m.WithTextMessage("nothing to undo"), nil
+		}
+		m.convo = m.convo[:len(m.convo)-1]
+		m.messages = m.messages[:len(m.messages)-1]
+		m.renderConvo(false, "undo")
+		return m.WithTextMessage("undid the most recent message"), nil
 	case "writeall":
 		if len(args) != 2 {
 			m.WithError(fmt.Errorf("usage: /writeall <filename>"))

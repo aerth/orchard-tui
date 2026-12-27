@@ -19,7 +19,7 @@ Type any of the following commands into the chat input, prefixed with `/`, to co
 | Command | Description |
 |---------|-------------|
 | `/clear` | Clear the entire conversation history and start a fresh thread. |
-| `/truncate [n]` | Truncate the conversation to the last `n` messages (default: 10). |
+| `/truncate [n]` | Truncate the conversation. Positive `n`: keep the last `n` messages (default 10). `0`: same as `/clear`. Negative `n`: cut the beginning up to the `\|n\|`-th most recent user message, keeping it onward. |
 | `/compact` or `/compression [N]` | Compress the current conversation now. `N >= 1000` is a token threshold; `N < 1000` is a message count. No argument uses sensible defaults. |
 | `/writeall <filename>` | Write the entire conversation as indented JSON to a file. Fails if the file already exists. |
 | `/write <filename>` | Write the latest assistant/tool message content to a file. Fails if the file already exists or no such message exists. |
@@ -59,7 +59,7 @@ Type any of the following commands into the chat input, prefixed with `/`, to co
 |---------|-------------|
 | `/attach <path>` or `/image <path>` or `/img <path>` | Attach an image file for the next message. |
 | `/cd <directory>` | Change the working directory (supports `~/` expansion). |
-| `/undo` | Not yet implemented. |
+| `/undo` | Drop the most recent message (cut from the newest end). Repeat to keep popping. |
 
 ## Listing
 

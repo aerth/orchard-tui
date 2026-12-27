@@ -447,6 +447,10 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			//		slog.Info("sent key to vp", "ke", key, "ypos", m.viewport.YPosition, "scroll", m.viewport.ScrollPercent())
 			return m.UpdateViewport(msg, key)
 		case "end":
+			if m.textarea.ScrollPercent() < 1 {
+				m.textarea.CursorEnd()
+				return *m, nil
+			}
 			m.viewport.GotoBottom()
 			m.Stickybottom = true
 			return m.UpdateViewport(msg, key)
