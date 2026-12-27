@@ -350,7 +350,10 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			m.Size.At = time.Now()
 		}
 		m.Size.Dirty = true
-		return *m, nil
+		// Kick the tick chain so a pending resize is handled even while
+		// idle; the chain stops rescheduling once Size.Dirty is cleared.
+		tick := tuilite.TickMsg{D: time.Millisecond * 600}
+		return *m, tea.Batch(tick.Do, m.regenRR)
 	case tea.MouseMotionMsg:
 		// TODO: wtf
 		return *m, nil
