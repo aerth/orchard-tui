@@ -33,6 +33,10 @@ type RenderedMessage struct {
 	// Usage / timing block
 	Usage string
 
+	// UsageShort is the compact one-line form ("(5.84s, 1234 tokens)")
+	// used only by FoldedSummary.
+	UsageShort string
+
 	// Aux / error info
 	Aux string
 
@@ -92,8 +96,8 @@ func (rm RenderedMessage) FoldedSummary() string {
 				header += " (empty)"
 			}
 		}
-		if rm.Usage != "" {
-			header += " " + clip(rm.Usage, 40)
+		if rm.UsageShort != "" {
+			header += " " + clip(rm.UsageShort, 40)
 		}
 		out := append([]string{header}, lines...)
 		return "▸ " + strings.Join(parts, " ") + " " + strings.Join(out, "\n")
@@ -200,6 +204,10 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 	// Compact stats summary: total duration + token counts, e.g. "(5.84s, 1234 tokens)".
 	if cm.Usage != nil || cm.Timings != nil {
 		st := mllm.NewStats(cm.Usage, cm.Timings)
+		// full multi-line summary for the unfolded view
+		rm.Usage = strings.TrimSpace(cm.SummaryString())
+		// compact one-line form for folded summaries,
+		// e.g. "(5.84s, 1234 tokens)"
 		var u []string
 		if st.TotalDuration != 0 {
 			u = append(u, fmt.Sprintf("%.2fs", st.TotalDuration.Seconds()))
@@ -208,7 +216,7 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 			u = append(u, fmt.Sprintf("%d tokens", *cm.Usage.TotalTokens))
 		}
 		if len(u) != 0 {
-			rm.Usage = "(" + strings.Join(u, ", ") + ")"
+			rm.UsageShort = "(" + strings.Join(u, ", ") + ")"
 		}
 	}
 
