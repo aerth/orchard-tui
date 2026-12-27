@@ -108,10 +108,13 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 	if m.page == 5 {
 		return m.updatePage(msgIn)
 	}
-	m.isblinking = false
 	switch {
 	case strings.HasPrefix(typ, "cursor.blink"): // HACK: why is this unexported
-		return m.UpdateTextarea(msgIn)
+		// Cursor-blink messages from the textarea only repaint the
+		// status line (which blinks while a stream is active). They
+		// must NOT touch isblinking or force a viewport repaint, or
+		// terminal text selection breaks.
+		return *m, m.regenRR
 	}
 	switch msg := msgIn.(type) {
 	case tea.KeyPressMsg: // keybinds
@@ -184,7 +187,15 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			//		slog.Info("found resize")
 		}
 		m.recentroles = m.convo[m.startAt:].Roles()
-		return *m, tea.Batch(m.regenRR, msg.Do)
+		// Only schedule another tick when something can actually
+		// change: a pending resize or an active stream. Idle ticks
+		// rewrite the screen (mkview) and fight the terminal's
+		// native text selection.
+		cmds := []tea.Cmd{m.regenRR}
+		if m.Size.Dirty || global.isRunning.Load() > 0 {
+			cmds = append(cmds, msg.Do)
+		}
+		return *m, tea.Batch(cmds...)
 	case tea.CursorColorMsg:
 		st := m.textarea.Styles()
 		st.Cursor.Color = msg.Color
@@ -392,7 +403,8 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 				_ = m.pendingAttachImages
 				m.pendingAttachImageBytes = append(m.pendingAttachImageBytes, []byte(clip))
 				slog.Info("attached image", "size", len(clip))
-				return *m, nil
+				// refresh the "[N image]" counter in the status line
+				return *m, m.regenRR
 			}
 			m.textarea.InsertString(clip)
 			return *m, nil
@@ -511,7 +523,8 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 					From:   m.ocfg.E.From,
 					Thread: m.threadID,
 				})
-			return m.UpdateBoth()
+			nm, c := m.UpdateBoth()
+			return nm, tea.Batch(c, m.regenRR) // clear the "[N image]" counter
 		default:
 			return m.UpdateTextarea(msg)
 		}

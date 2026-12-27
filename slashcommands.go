@@ -59,7 +59,13 @@ func (m *model) addPendingImage(name string) {
 		return
 	}
 	m.pendingAttachImages = append(m.pendingAttachImages, name)
-	m.WithTextMessage("Attached image for next messagea")
+	m.WithTextMessage("Attached image for next message")
+	// refresh the status line's "[N image]" counter now; idle ticks
+	// no longer repaint, so nothing else would update m.rr.
+	nimage := len(m.pendingAttachImages) + len(m.pendingAttachImageBytes)
+	if rr := getRR(m.convo, m.Size.Width, true, m.isblinking, true, nimage); rr != "" {
+		m.rr = strings.TrimRight(rr, "\n") + "\n"
+	}
 }
 
 // knownSlashCommand see slashcommands_list.go
