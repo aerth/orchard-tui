@@ -157,13 +157,6 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 	// Sender / role header
 	buf.WriteString(r.renderSender(dark, rm.Role, rm.From, ""))
 
-	// Pending tool calls (empty-message placeholder)
-	if rm.Pending != "" {
-		buf.WriteString("\n")
-		buf.WriteString(r.styles.warning.Render(rm.Pending))
-		buf.WriteString("\n")
-	}
-
 	// Aux / error
 	if rm.Aux != "" {
 		buf.WriteString("\n")
@@ -200,6 +193,15 @@ func (r *Renderer) Render(rm RenderedMessage) string {
 			}
 		}
 		buf.WriteString(strings.TrimRight(out, "\n"))
+		buf.WriteString("\n")
+	}
+
+	// Pending tool calls (live stream: partial tool calls being formed).
+	// Rendered after content/reasoning so the call being formed always
+	// appears below the streaming text, at the bottom of the message.
+	if rm.Pending != "" {
+		buf.WriteString("\n")
+		buf.WriteString(r.styles.warning.Render(rm.Pending))
 		buf.WriteString("\n")
 	}
 

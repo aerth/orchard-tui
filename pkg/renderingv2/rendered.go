@@ -1,6 +1,7 @@
 package renderingv2
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -8,6 +9,19 @@ import (
 	"github.com/aerth/mostly/mllm"
 	"github.com/aerth/mostly/ncode"
 )
+
+// formatCall renders a single tool call as one tidy line:
+// name({"key": "value"}) with arguments flattened to a single line.
+// Arguments are NOT clipped: pending tool calls stream live and must
+// show their full (partial) argument text so the user sees calls being
+// formed; the terminal wraps long lines.
+func formatCall(name, args string) string {
+	args = strings.Join(strings.Fields(args), " ")
+	if args != "" && !strings.HasPrefix(args, "{") {
+		args = `"` + args + `"` // partial string mid-stream
+	}
+	return fmt.Sprintf("%s(%s)", name, args)
+}
 
 // RenderedMessage is the structured, pre-rendered form of a ChatMessage.
 //
@@ -81,9 +95,7 @@ func (rm RenderedMessage) FoldedSummary() string {
 		}
 		if len(rm.ToolCalls) > 0 {
 			for _, tc := range rm.ToolCalls {
-				arg := string(tc.Arguments) // json; flatten to one line
-				arg = strings.Join(strings.Fields(arg), " ")
-				lines = append(lines, fmt.Sprintf("call %s(%s)", tc.Name, clip(arg, 80)))
+				lines = append(lines, formatCall(tc.Name, tc.Arguments))
 			}
 		} else {
 			// Only mention thinking when there are no tool calls: a
@@ -162,13 +174,26 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 		return rm
 	}
 
+	// Streaming pending tool calls: during a stream, partial tool call
+	// arguments arrive as fragments (PendingToolCalls) so the UI can show
+	// calls being formed live. Render them even when content is present.
+	// Display only funcname: rawargs, one call per line; id/index are
+	// protocol noise.
+	// Once the stream is Done, ToolCalls is populated and PendingToolCalls
+	// is cleared; but as a safety net, suppress pending once parsed calls
+	// exist so the yellow pending line never lingers next to a parsed
+	// "tool call:" line.
+	if len(cm.PendingToolCalls) != 0 && len(cm.ToolCalls) == 0 {
+		bb := bytes.NewBuffer(nil)
+		for _, call := range cm.PendingToolCalls.Combined() {
+			bb.WriteString(formatCall(call.Function.Name, call.Function.Arguments))
+			bb.WriteString("\n")
+		}
+		rm.Pending = strings.TrimRight(bb.String(), "\n")
+	}
+
 	if cm.IsEmpty() {
-		if len(cm.PendingToolCalls) != 0 {
-			js := cm.PendingToolCalls.Combined().ToJSON()
-			bb := ncode.TwistAny(js, func(v json.RawMessage) []byte {
-				return v
-			})
-			rm.Pending = "PENDING TOOL CALLS: " + string(bytesJoin(bb, []byte("\n")))
+		if rm.Pending != "" {
 			return rm
 		}
 		rm.Content = "[empty message] " + ncode.JSONString(cm)
@@ -222,6 +247,9 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 
 	for _, v := range cm.ToolCalls {
 		tc := ToolCall{Arguments: string(v)}
+		// mllm.Call has a custom UnmarshalJSON (see mostly/mllm/tools.go)
+		// that repairs double-encoded (stringified) arguments like
+		// "arguments": "{\"city\":\"SF\"}" by unquoting before decoding.
 		var call mllm.Call[json.RawMessage]
 		if err := json.Unmarshal(v, &call); err == nil {
 			tc.ID = call.ID
@@ -230,6 +258,10 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 			if len(call.Function.Arguments) > 0 {
 				tc.Arguments = string(call.Function.Arguments)
 			}
+		} else {
+			// Fall back to raw: keep Arguments as the original JSON so
+			// the renderer still shows something meaningful.
+			tc.Arguments = string(v)
 		}
 		rm.ToolCalls = append(rm.ToolCalls, tc)
 	}
@@ -245,20 +277,6 @@ func firstLine(s string) string {
 		}
 	}
 	return ""
-}
-
-func bytesJoin(bb [][]byte, sep []byte) []byte {
-	if len(bb) == 0 {
-		return nil
-	}
-	out := make([]byte, 0, len(bb)*16)
-	for i, b := range bb {
-		if i > 0 {
-			out = append(out, sep...)
-		}
-		out = append(out, b...)
-	}
-	return out
 }
 
 func formatAux(v any) string {
