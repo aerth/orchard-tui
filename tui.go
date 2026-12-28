@@ -274,7 +274,7 @@ func (m *model) initialize() {
 // Init see [model.View]
 func (m model) Init() tea.Cmd {
 	wd, _ := os.Getwd()
-	return tea.Batch(textarea.Blink,
+	return tea.Batch(
 		tea.RequestBackgroundColor,
 		tea.RequestCursorColor,
 		tea.RequestForegroundColor,

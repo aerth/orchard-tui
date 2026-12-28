@@ -11,7 +11,6 @@ import (
 	"time"
 	"uuid"
 
-	"charm.land/bubbles/v2/cursor"
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -221,8 +220,6 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			slog.Warn("it exists")
 		}
 		return m.UpdateBoth()
-	case cursor.BlinkMsg:
-		return m.UpdateTextarea(msg)
 	case tea.EnvMsg, tea.ModeReportMsg:
 		// Textarea should also process cursor blinks.
 		return m.UpdateTextarea(msg)
