@@ -32,6 +32,8 @@
     	host URL (ONLY if no env var)
   -keep-alive int
     	keep-alive (default 0 does not send to api, use -1 for infinite) (default -1)
+  -limit-db int
+    	limit messages loaded from db at startup (0 = use limit-history)
   -limit-history int
     	limit convo history (number of messages) when sending to llm (default 1000)
   -limit-rounds int
@@ -68,6 +70,8 @@
     	sleep between turns (default 0 disabled)
   -smoke
     	say hello, list tools available, and exit (no tool calling)
+  -system-template value
+    	path to a text/template file, replaces the embedded system.v1.md prompt
   -temperature float
     	temperature, negative will use model default (default 1)
   -think value
@@ -76,8 +80,6 @@
     	conversation thread ID (if applicable)
   -tool value
     	add one or comma/space-separated list of tools to be allowed. may be used multiple times.
-  -tool-ephemeral int
-    	forget tool outputs after this many messages, 0 to disable
   -toolhook value
     	add tool hook, a shell cmdline for after running tool by name. (can be used multiple times) in format toolname:commandline. use quotes. for example: --toolhook "apply_patch_id:make lint" or --toolhook "all:make lint"
   -ui-fps value
