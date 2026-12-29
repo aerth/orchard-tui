@@ -16,9 +16,9 @@ Making new tools (and new toolboxes) is extremely easy, see [orchard-tools](http
 
 ## Links
 
-[![GitHub Release](https://img.shields.io/github/v/release/aerth/orchard-tui?include_prereleases&display_name=release&color=rgba(1%2C1%2C1%2C0.5))](https://github.com/aerth/orchard-tui/releases/latest)
-[![Tests Status](https://img.shields.io/github/actions/workflow/status/aerth/orchard-tui/test.yml?label=Tests&color=rgba(1%2C1%2C1%2C0.5))](https://github.com/aerth/orchard-tui/actions)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/aerth/orchard-tui/build.yml?label=Build&color=rgba(1%2C1%2C1%2C0.5))](https://github.com/aerth/orchard-tui/actions)
+[![GitHub Release](<https://img.shields.io/github/v/release/aerth/orchard-tui?include_prereleases&display_name=release&color=rgba(1%2C1%2C1%2C0.5)>)](https://github.com/aerth/orchard-tui/releases/latest)
+[![Tests Status](<https://img.shields.io/github/actions/workflow/status/aerth/orchard-tui/test.yml?label=Tests&color=rgba(1%2C1%2C1%2C0.5)>)](https://github.com/aerth/orchard-tui/actions)
+[![Build Status](<https://img.shields.io/github/actions/workflow/status/aerth/orchard-tui/build.yml?label=Build&color=rgba(1%2C1%2C1%2C0.5)>)](https://github.com/aerth/orchard-tui/actions)
 [![IRC](https://img.shields.io/badge/IRC-%23orchard-4D9F0C)](https://web.libera.chat/#orchard)
 
 ## Installation
@@ -44,7 +44,7 @@ make -C ~/src/orchard-tui build install
 
 ### Post-install Configuration
 
-Create a `~/.config/orchard/env` file, loaded by orchard-tui at startup. 
+Create a `~/.config/orchard/env` file, loaded by orchard-tui at startup.
 
 ```bash
 # config
@@ -56,7 +56,7 @@ echo 'ORCHARD_DB=~/.local/state/orchard/orchard.db' | tee -a ~/.config/orchard/e
 
 See [./docs/USAGE.md](./docs/USAGE.md) for an example env file.
 
-Multiple environment files can be created, use `-e` flag to select a specific one. 
+Multiple environment files can be created, use `-e` flag to select a specific one.
 (`-e foo` => `~/.config/orchard/env.foo`)
 
 ### Go Install
