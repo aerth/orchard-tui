@@ -125,6 +125,7 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			if m.textarea.Height() != h1 {
 				m.Size.Dirty = true // faster than resizing in this frame
 			}
+			m.updateSlashOverlay()
 			return *m, cmd
 		}
 	case tea.FocusMsg:
