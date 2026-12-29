@@ -114,6 +114,13 @@ func (p *PendingStreamTUI) StreamHandler(cr mllm.ChatResponse) error {
 	}
 	if cr.Timings != nil {
 		p.cur.Timings = cr.Timings
+		slog.Debug("timings", // debug cache usage for now
+			"cache_n", cr.Timings.CacheN,
+			"prompt_n", cr.Timings.PromptN,
+			"predicted_n", cr.Timings.PredictedN,
+			"prompt_ms", cr.Timings.PromptMs,
+			"predicted_ms", cr.Timings.PredictedMs,
+		)
 	}
 	go znotify(p.cr, *p.cur) // send latest fragment to tui thread
 	return nil

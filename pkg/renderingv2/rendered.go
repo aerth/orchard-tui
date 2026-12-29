@@ -231,6 +231,15 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 		st := mllm.NewStats(cm.Usage, cm.Timings)
 		// full multi-line summary for the unfolded view
 		rm.Usage = strings.TrimSpace(cm.SummaryString())
+		// append cache info, e.g. "cache: 10240/10579 (96.8%)"
+		// skipped when the provider does not report cached tokens
+		if cached, pt, ok := cacheInfo(cm); ok {
+			pct := 0.0
+			if pt > 0 {
+				pct = 100 * float64(cached) / float64(pt)
+			}
+			rm.Usage += fmt.Sprintf("\ncache hit:            %d/%d tokens (%.1f%%)", cached, pt, pct)
+		}
 		// compact one-line form for folded summaries,
 		// e.g. "(5.84s, 1234 tokens)"
 		var u []string
@@ -239,6 +248,9 @@ func Convert(cm mllm.ChatMessage) RenderedMessage {
 		}
 		if cm.Usage != nil && cm.Usage.TotalTokens != nil {
 			u = append(u, fmt.Sprintf("%d tokens", *cm.Usage.TotalTokens))
+		}
+		if cached, pt, ok := cacheInfo(cm); ok && pt > 0 {
+			u = append(u, fmt.Sprintf("%.0f%% cache", 100*float64(cached)/float64(pt)))
 		}
 		if len(u) != 0 {
 			rm.UsageShort = "(" + strings.Join(u, ", ") + ")"
@@ -288,4 +300,18 @@ func formatAux(v any) string {
 	default:
 		return fmt.Sprintf("%T: %v", aux, aux)
 	}
+}
+
+// cacheInfo returns cached and total prompt tokens from cm.Usage,
+// ok is false when the provider does not report cache info or has
+// nothing cached (so callers can skip a wasted line).
+func cacheInfo(cm mllm.ChatMessage) (cached, prompt int, ok bool) {
+	if cm.Usage == nil || cm.Usage.PromptTokensDetails == nil || cm.Usage.PromptTokens == nil {
+		return 0, 0, false
+	}
+	cached = cm.Usage.PromptTokensDetails.CachedTokens
+	if cached <= 0 {
+		return 0, 0, false
+	}
+	return cached, *cm.Usage.PromptTokens, true
 }
