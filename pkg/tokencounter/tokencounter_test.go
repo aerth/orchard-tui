@@ -78,12 +78,12 @@ func TestAgainstUsage(t *testing.T) {
 				continue
 			}
 			off := pctOff(got, want)
-		t.Logf("%s: msg %d estimate %d, recorded %d (off by %.1f%%)",
-			name, len(prefix), got, want, off)
-		if !withinPct(got, want, 10) {
-			t.Errorf("%s: msg %d estimate %d, recorded %d (off by %.1f%%)",
+			t.Logf("%s: msg %d estimate %d, recorded %d (off by %.1f%%)",
 				name, len(prefix), got, want, off)
-		}
+			if !withinPct(got, want, 10) {
+				t.Errorf("%s: msg %d estimate %d, recorded %d (off by %.1f%%)",
+					name, len(prefix), got, want, off)
+			}
 		}
 	}
 }

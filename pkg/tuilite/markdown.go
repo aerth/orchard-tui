@@ -120,8 +120,6 @@ func Styles(hasDarkBG bool) (ansi.StyleConfig, ansi.StyleConfig) {
 	return customStyle, altStyle
 }
 
-
-
 func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
 	if width == 0 {
 		slog.Warn("using default renderer width of 120")

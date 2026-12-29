@@ -22,4 +22,3 @@ func main() {
 	fmt.Println("=== OFF ===")
 	fmt.Printf(verb, r.Render(rm))
 }
-
