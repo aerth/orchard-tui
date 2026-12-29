@@ -186,15 +186,13 @@ func (m *model) RealUpdate(msgIn tea.Msg) (model, tea.Cmd) {
 			//		slog.Info("found resize")
 		}
 		m.recentroles = m.convo[m.startAt:].Roles()
-		// Only schedule another tick when something can actually
-		// change: a pending resize or an active stream. Idle ticks
-		// rewrite the screen (mkview) and fight the terminal's
-		// native text selection.
-		cmds := []tea.Cmd{m.regenRR}
+		// Sync textarea so the slash overlay reflects the current buffer.
+		nm, cmd := m.UpdateTextarea(struct{}{})
+		cmds := []tea.Cmd{cmd, m.regenRR}
 		if m.Size.Dirty || global.isRunning.Load() > 0 {
 			cmds = append(cmds, msg.Do)
 		}
-		return *m, tea.Batch(cmds...)
+		return nm, tea.Batch(cmds...)
 	case tea.CursorColorMsg:
 		st := m.textarea.Styles()
 		st.Cursor.Color = msg.Color
