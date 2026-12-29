@@ -503,6 +503,31 @@ func (m *model) SlashCommandHandler(s string) (model, tea.Cmd) {
 		m.messages = m.messages[:len(m.messages)-1]
 		m.renderConvo(false, "undo")
 		return m.WithTextMessage("undid the most recent message"), nil
+	case "writereq":
+		// like /writeall, but writes the mostRecentRequest (page 2 view):
+		// the exact mllm.ChatRequest sent to the API, for debugging
+		// prompt caching across restarts.
+		if len(args) != 2 {
+			m.WithError(fmt.Errorf("usage: /writereq <filename>"))
+			return m.UpdateViewport(nil, "")
+		}
+		name := args[1]
+		if _, err := os.Stat(name); err == nil {
+			m.WithError(fmt.Errorf("%q already exists", name))
+			return m.UpdateViewport(nil, "")
+		}
+		if m.mostRecentRequest == nil {
+			m.WithError(fmt.Errorf("no request captured yet; send a message first"))
+			return m.UpdateViewport(nil, "")
+		}
+		req := *m.mostRecentRequest
+		req.Messages = slices.Clone(req.Messages)
+		js := ncode.JSONIndent(&req)
+		if err := os.WriteFile(name, js, 0o644); err != nil {
+			m.WithError(err)
+			return m.UpdateViewport(nil, "")
+		}
+		return m.WithTextMessage(fmt.Sprintf("wrote request (%d messages) as JSON to %q", len(req.Messages), name)), nil
 	case "writeall":
 		if len(args) != 2 {
 			m.WithError(fmt.Errorf("usage: /writeall <filename>"))
