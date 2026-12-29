@@ -6,7 +6,7 @@ import (
 )
 
 func TestSlashCandidates(t *testing.T) {
-	if got := slashCandidates("w"); len(got) != 2 || got[0] != "write" || got[1] != "writeall" {
+	if got := slashCandidates("w"); len(got) != 3 || got[0] != "write" || got[1] != "writeall" || got[2] != "writereq" {
 		t.Fatalf("slashCandidates(w) = %v", got)
 	}
 	if got := slashCandidates("help"); len(got) != 1 || got[0] != "help" {
