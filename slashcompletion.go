@@ -30,12 +30,22 @@ func (sc slashCompletion) overlay(typed string) overlay.Overlay {
 	}
 	var lines []string
 	for i, c := range sc.candidates {
-		line := "/" + c
+		mark := "  "
 		if i == sc.idx {
-			lines = append(lines, dimmed.Render("▸ "+line)) // selected
-			continue
+			mark = "▸ " // selected entry
 		}
-		lines = append(lines, dimmed.Render("  "+line)) // unselected, dimmed
+		line := mark + "/" + c
+		if d := slashCommandDesc(c); d != "" {
+			// align descriptions two spaces past the widest command name
+			width := 0
+			for _, cc := range sc.candidates {
+				if len(cc) > width {
+					width = len(cc)
+				}
+			}
+			line += strings.Repeat(" ", width-len(c)+2) + dimmed.Render(d)
+		}
+		lines = append(lines, dimmed.Render(line))
 	}
 	return overlay.Overlay{Lines: lines}
 }
