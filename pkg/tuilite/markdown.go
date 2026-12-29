@@ -121,12 +121,10 @@ func Styles(hasDarkBG bool) (ansi.StyleConfig, ansi.StyleConfig) {
 }
 
 func NewRenderer(hasDarkBG bool, width int) *MarkdownRenderer {
-	if width == 0 {
-		slog.Warn("using default renderer width of 120")
-		width = 120
-	}
-	if width < 10 {
-		return nil
+	if width <= 0 {
+		// Unlimited wrap: glamour only word-wraps when WordWrap > 0,
+		// so pass 0 instead of falling back to a fixed default.
+		width = 0
 	}
 	innerWidth := width //width - 2 - 2
 	if innerWidth < 0 {

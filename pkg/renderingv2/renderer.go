@@ -16,6 +16,9 @@ type Renderer struct {
 	mu   sync.Mutex
 	cfg  Config
 	dark bool
+	width int
+
+	plain bool // markdown rendering off (shift+tab / -plain)
 
 	mdrender *tuilite.MarkdownRenderer
 
@@ -27,19 +30,47 @@ type styles struct {
 	sender, thinking, toolcall, usage, errorStyle, warning, infoStyle, folded lipgloss.Style
 }
 
-// NewRenderer returns a Renderer with DefaultConfig, dark background
-// off, and an 80-column markdown renderer.
+// NewRenderer returns a Renderer with DefaultConfig and dark background
+// set by hasDarkBG. width <= 0 means no wrapping cap (terminal width is
+// supplied later via SetWidth).
 func NewRenderer(hasDarkBG bool, width int) *Renderer {
 	r := &Renderer{
 		cfg:  DefaultConfig(),
 		dark: hasDarkBG,
+		width: width,
 	}
-	if width <= 0 {
-		width = 80
-	}
-	r.mdrender = tuilite.NewRenderer(hasDarkBG, width)
+	r.rebuildMarkdown()
 	r.styles = newStyles()
 	return r
+}
+
+// SetWidth updates the markdown wrap width. Only recreates the underlying
+// glamour renderer when the width actually changes. Width <= 0 means "no
+// limit" (no word-wrap).
+func (r *Renderer) SetWidth(width int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if width == r.width && !r.plain {
+		return // nothing to do
+	}
+	r.width = width
+	r.rebuildMarkdown()
+}
+
+// rebuildMarkdown recreates the glamour renderer at the current width and
+// plain state. Caller must hold r.mu.
+func (r *Renderer) rebuildMarkdown() {
+	if r.plain {
+		r.mdrender = nil
+		return
+	}
+	if r.width > 0 {
+		r.mdrender = tuilite.NewRenderer(r.dark, r.width)
+	} else {
+		// Unlimited: glamour only wraps when WordWrap > 0, so pass 0.
+		r.mdrender = tuilite.NewRenderer(r.dark, 0)
+		r.mdrender.Width = 0
+	}
 }
 
 // Config returns the current config (copy).
@@ -60,21 +91,21 @@ func (r *Renderer) SetConfig(cfg Config) {
 func (r *Renderer) SetDarkBG(dark bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if dark == r.dark {
+		return
+	}
 	r.dark = dark
+	r.rebuildMarkdown()
 }
 
 // ToggleMarkdown switches between markdown rendering and raw text output.
 // When markdown is disabled, mdrender is nil and Render/RenderString return
-// unmodified text.
+// unmodified text. Toggling back on restores rendering at the current width.
 func (r *Renderer) ToggleMarkdown() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.mdrender == nil {
-		width := 80
-		r.mdrender = tuilite.NewRenderer(r.dark, width)
-	} else {
-		r.mdrender = nil
-	}
+	r.plain = !r.plain
+	r.rebuildMarkdown()
 }
 
 // FoldState exposes fold get/set for the TUI layer to drive toggling.
@@ -311,4 +342,21 @@ func (r *Renderer) RenderString(s string) string {
 		return "(became empty)"
 	}
 	return y
+}
+
+// RenderState is a comparable snapshot of everything that affects rendered
+// output (width, dark background, markdown-plain mode). Render-cache owners
+// fold this into their cache keys so entries invalidate automatically when
+// the renderer changes (e.g. on terminal resize or shift+tab).
+type RenderState struct {
+	Width  int
+	Dark   bool
+	Plain  bool
+}
+
+// State returns a snapshot of the renderer's output-affecting settings.
+func (r *Renderer) State() RenderState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return RenderState{Width: r.width, Dark: r.dark, Plain: r.plain}
 }

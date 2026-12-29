@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -50,7 +51,7 @@ func initialModel(ocfg orchard.Config, convo mllm.ChatMessages) model {
 		messages:     messages,
 		Stickybottom: true, // should go to bottom init
 		hasDarkBG:    global.hasDarkBG,
-		renderer:     renderingv2.NewRenderer(global.hasDarkBG, 80),
+		renderer:     renderingv2.NewRenderer(global.hasDarkBG, 0), // 0 = unlimited width until first WindowSizeMsg
 		fold:         map[string]bool{},
 		mutators:     mutato.New(),
 		//	Size:         Size{Width: 80, Height: 25},
@@ -391,7 +392,12 @@ func (m *model) resizer(full bool) {
 		slog.Warn("slow resize before UpdateWidth", "d", d.String()) // nope
 	}
 	t2 := time.Now()
-	//rendering.UpdateWidth(m.hasDarkBG, msg.Width-10)
+	// Markdown wrap width tracks the viewport width; <= 0 means no limit.
+	w := m.Size.Width - m.SidebarWidth
+	if w <= 0 {
+		w = 0 // unlimited, not a fixed 80-column cap
+	}
+	m.renderer.SetWidth(w)
 	m.renderer.SetDarkBG(m.hasDarkBG)
 	if d := time.Since(t1); d > time.Millisecond*600 {
 		slog.Warn("slow resize before render", "d", d.String(), "d2", time.Since(t2).String()) // this one
@@ -596,11 +602,12 @@ func (m *model) renderAll() {
 		m.renderCache = make(map[string]string)
 	}
 	cfg := m.renderer.Config()
+	st := m.renderer.State() // width/dark/plain affect output; invalidate cache on change
 	for i := range m.convo {
 		rm := renderingv2.Convert(m.convo[i])
 		rm.Folded = m.fold[m.convo[i].MessageID.String()]
 		// Build cache key from message content hash + fold state + config
-		key := m.messageCacheKey(rm, cfg)
+		key := m.messageCacheKey(rm, cfg, st)
 		// Check cache
 		if cached, ok := m.renderCache[key]; ok && m.renderCacheKeys[i] == key {
 			m.messages[i] = cached
@@ -616,13 +623,16 @@ func (m *model) renderAll() {
 // messageCacheKey builds a unique key for a rendered message based on its
 // content, fold state, and current config. This allows cache invalidation
 // when any relevant field changes.
-func (m *model) messageCacheKey(rm renderingv2.RenderedMessage, cfg renderingv2.Config) string {
+func (m *model) messageCacheKey(rm renderingv2.RenderedMessage, cfg renderingv2.Config, st renderingv2.RenderState) string {
 	// Use a simple hash combining relevant fields
 	h := fnv.New64a()
 	writeField := func(s string) {
 		_, _ = h.Write([]byte(s))
 		_, _ = h.Write([]byte{'|'})
 	}
+	writeField(strconv.Itoa(st.Width))
+	writeField(strconv.FormatBool(st.Dark))
+	writeField(strconv.FormatBool(st.Plain))
 	writeField(rm.ID)
 	writeField(rm.Role)
 	writeField(rm.From)
@@ -710,11 +720,12 @@ func (m *model) renderConvo(full bool, reason string) {
 			m.latestRenderedIndex = l - 1
 		}
 		cfg := m.renderer.Config()
+		st := m.renderer.State()
 		for i := m.latestRenderedIndex; i < l; i++ {
 			rm := renderingv2.Convert(m.convo[i])
 			rm.Folded = m.fold[m.convo[i].MessageID.String()]
 			// Check cache for this message
-			key := m.messageCacheKey(rm, cfg)
+			key := m.messageCacheKey(rm, cfg, st)
 			if cached, ok := m.renderCache[key]; ok {
 				m.messages[i] = cached
 				continue
