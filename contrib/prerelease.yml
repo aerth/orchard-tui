@@ -69,8 +69,7 @@ release:
   github:
     owner: aerth
     name: orchard-tui
-  draft: true
-  replace_existing_draft: true
+  draft: false
   prerelease: true
   extra_files:
     - glob: ./contrib/signing-pubkey.asc

@@ -44,11 +44,19 @@ jobs:
           	sed -n '1p')"
           [ -z "$latest" ] && exit 1
           IFS=. read -r major minor patch <<<"${latest#v}"
-          tag="v${major}.${minor}.$((patch + 1))-dev.${GITHUB_RUN_NUMBER}"
-          git tag "$tag" "$GITHUB_SHA"
-          git push origin "refs/tags/$tag"
+          short_sha="$(git rev-parse --short HEAD)"
+          tag="v${major}.${minor}.$((patch + 1))-dev.${GITHUB_RUN_NUMBER}.${short_sha}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "tag $tag already exists; skipping goreleaser (immutable release)"
+            echo "skip_release=true" >> "$GITHUB_OUTPUT"
+          else
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+            echo "skip_release=false" >> "$GITHUB_OUTPUT"
+          fi
+        id: bump
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        if: success() && !startsWith(github.ref, 'refs/tags/')
+        if: success() && !startsWith(github.ref, 'refs/tags/') && steps.bump.outputs.skip_release != 'true'
         with:
           version: '~> v2'
           args: release --clean --skip=docker --config=contrib/prerelease.yml
