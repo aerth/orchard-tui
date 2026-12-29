@@ -2,7 +2,7 @@
 
 This is the official terminal interface for [Orchard AI Agent](https://github.com/aerth/orchard), complete with dynamic tools and persistence.
 
-Markdown is nicely "rendered" to the terminal window, this can be toggled with "shift+tab".
+Markdown is nicely "rendered" to the terminal window, this can be toggled (for copying to clipboard) with "shift+tab".
 
 From the chat, you can use `/help` to see the latest manual pages.
 
@@ -10,7 +10,7 @@ Before running, `LLM_HOST`, `LLM_MODEL` environment variables are required, and 
 
 _**DO NOT FORGET** to clone [orchard-tools](https://github.com/aerth/orchard-tools) so you have some basic tools to get started. The orchard-tools repository contains tools for basic agentic use: reading and editing files, using sub-agents, searching the web, and more._
 
-Has bash tool by default, use `--no-bash` (or `-perm read`) to disable it. 
+Has bash tool by default, use `--no-bash` (or `-perm read`) to disable it.
 
 Making new tools (and new toolboxes) is extremely easy, see [orchard-tools](https://github.com/aerth/orchard-tools) for examples. The toolbox you provide has a large influence on how the agent behaves. For example, a toolbox containing only Media/DJ related tools (`play_song`, `search_songs`), will act as a DJ. A toolbox that contains only smart home tools (`turn_on_lights`, `turn_off_lights`, `set_light_color`, etc) will act as a smart home assistant.
 
