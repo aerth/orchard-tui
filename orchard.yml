@@ -2,7 +2,7 @@
 # if found in current directory, provides useful customization options
 toolhooks:
   apply_patch_id: make lintfix
-  all: notify-send "ToolCall-$TOOL_NAME" "$TOOL_ARGS"
+  all: '! command -v notify-send 2>/dev/null >/dev/null || notify-send "ToolCall-$TOOL_NAME" "$TOOL_ARGS"'
 args:
   all:
   orchard-tui:
